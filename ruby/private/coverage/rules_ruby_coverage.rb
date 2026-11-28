@@ -1,8 +1,18 @@
 # frozen_string_literal: true
 
 if ENV['COVERAGE'] == '1'
+  # Targets without a bundle have no BUNDLE_GEMFILE. Bundler would then look
+  # for a Gemfile above the working directory and raise an error that
+  # `rescue LoadError` does not catch.
+  if ENV['BUNDLE_GEMFILE']
+    begin
+      require 'bundler/setup'
+    rescue StandardError, LoadError => e
+      warn "Coverage enabled but Bundler setup failed: #{e.message}"
+    end
+  end
+
   begin
-    require 'bundler/setup'
     require 'simplecov'
     require 'simplecov-lcov'
 
