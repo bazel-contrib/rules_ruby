@@ -84,18 +84,14 @@ jobs:
           # Git Bash rewrites `//spec:add` into `/spec:add` on Windows.
           MSYS_NO_PATHCONV: 1
         run: |
-          bazel coverage //spec:add
+          # //spec:plain has no bundle and must still pass under coverage.
+          bazel coverage //spec:add //spec:plain
           COVERAGE_FILE=bazel-testlogs/spec/add/coverage.dat
           if ! grep -q "SF:.*lib/gem/add.rb" "$COVERAGE_FILE"; then
             echo "Error: Coverage report does not contain expected file coverage"
             cat "$COVERAGE_FILE"
             exit 1
           fi
-      # Targets without a bundle must not fail under coverage.
-      - run: bazel coverage //spec:plain
-        shell: bash
-        env:
-          MSYS_NO_PATHCONV: 1
       - name: Upload coverage report
         uses: actions/upload-artifact@v7
         with:
