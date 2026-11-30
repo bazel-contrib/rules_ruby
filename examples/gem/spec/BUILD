@@ -21,6 +21,14 @@ rb_test(
     deps = [":spec_helper"],
 )
 
+rb_test(
+    name = "plain",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["plain_test.rb"],
+    main = "plain_test.rb",
+)
+
 rb_library(
     name = "env_spec",
     srcs = ["env_spec.rb"],
