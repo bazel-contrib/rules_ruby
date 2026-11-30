@@ -51,7 +51,9 @@ register_toolchains("@ruby_toolchains//:all")
 
 The root module's configuration takes precedence over toolchains declared by
 its dependencies. Use a different name and register it explicitly to add another
-toolchain alongside the default.
+toolchain alongside the default. To use a specific ruby as part of toolchain
+resolution (several rubies registered, or remote execution), see
+[Binding a ruby to a specific execution platform](#binding-a-ruby-to-a-specific-execution-platform).
 
 ## Documentation
 
@@ -155,6 +157,48 @@ ruby.toolchain(
 - On Windows, the toolchain automatically falls back to RubyInstaller.
 - Find available portable Ruby releases at https://github.com/bazel-contrib/portable-ruby/releases
 - Portable Ruby toolchains are multi-platform and can be used for [Remote Build Execution][15].
+
+#### Binding a ruby to a specific execution platform
+
+By default, nothing in the build graph says which ruby a build resolves to.
+With several toolchains registered — the built-in fallback plus your own, or
+MRI alongside JRuby — Bazel picks by registration order: you can neither
+select one deliberately nor see which one a target got. With remote
+execution, the remote platform runs whatever ruby its image happens to
+contain, and a mismatch with the ruby your build expects — native
+extensions, version-specific stdlib behaviour — stays invisible until it
+fails at runtime.
+
+Binding the ruby puts its identity into toolchain resolution. Set
+`require_ruby_specific_platform_exec_constraints = True`: the toolchain
+registrations additionally declare the ruby's source, version, and release as
+exec constraints, and an `extended_host` platform that must be registered to
+resolve that ruby on the host. Example toolchain and execution platform
+registration:
+
+```bazel
+ruby = use_extension("@rules_ruby//ruby:extensions.bzl", "ruby")
+ruby.toolchain(
+    name = "ruby",
+    portable_ruby = True,
+    version = "3.4.11",
+    require_ruby_specific_platform_exec_constraints = True,
+)
+use_repo(ruby, "ruby", "ruby_toolchains")
+register_toolchains("@ruby_toolchains//:all")
+register_execution_platforms("@ruby_toolchains//:extended_host")
+```
+
+Resolution then requires an execution platform declaring the same values — the
+registered `extended_host` for local builds, or a remote execution platform
+carrying the same `constraint_values`. Selection is by declared identity
+rather than registration order, and a remote platform whose ruby differs from
+the declared one is a resolution error, not a silent mismatch.
+
+The constraints describe what the `MODULE.bazel` declaration knows: a Windows MRI
+toolchain declares the `ruby-build` source — that it actually installs via
+RubyInstaller is only knowable inside the download repository, where the platform
+is resolved.
 
 ### JRuby
 

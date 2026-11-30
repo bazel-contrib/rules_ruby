@@ -17,7 +17,10 @@ bzl_library(
     name = "repository_proxy",
     srcs = ["repository_proxy.bzl"],
     visibility = ["//ruby:__subpackages__"],
-    deps = [":platforms"],
+    deps = [
+        ":platforms",
+        "//ruby/constraints:values",
+    ],
 )
 
 bzl_library(
