@@ -77,6 +77,17 @@ Keys: linux-x86_64, linux-arm64, macos-arm64, macos-x86_64.\
 """,
         default = {},
     ),
+    "require_ruby_specific_platform_exec_constraints": attr.bool(
+        doc = """
+When True, this toolchain resolves only on execution platforms that declare
+its ruby's source, version, and release as constraint values.
+You must register the extended host platform the proxy repository
+declares, or the toolchain will never get selected:
+
+    register_execution_platforms("@<name>_toolchains//:extended_host")
+""",
+        default = False,
+    ),
 })
 
 def _ruby_module_extension(module_ctx):

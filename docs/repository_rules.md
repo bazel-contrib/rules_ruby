@@ -9,9 +9,9 @@ Public API for repository rules
 <pre>
 load("@rules_ruby//ruby:deps.bzl", "rb_register_toolchains")
 
-rb_register_toolchains(<a href="#rb_register_toolchains-name">name</a>, <a href="#rb_register_toolchains-version">version</a>, <a href="#rb_register_toolchains-version_file">version_file</a>, <a href="#rb_register_toolchains-msys2_packages">msys2_packages</a>, <a href="#rb_register_toolchains-portable_ruby">portable_ruby</a>,
-                       <a href="#rb_register_toolchains-portable_ruby_release_suffix">portable_ruby_release_suffix</a>, <a href="#rb_register_toolchains-portable_ruby_checksums">portable_ruby_checksums</a>, <a href="#rb_register_toolchains-resolved_version">resolved_version</a>,
-                       <a href="#rb_register_toolchains-kwargs">**kwargs</a>)
+rb_register_toolchains(<a href="#rb_register_toolchains-name">name</a>, <a href="#rb_register_toolchains-version">version</a>, <a href="#rb_register_toolchains-version_file">version_file</a>, <a href="#rb_register_toolchains-msys2_packages">msys2_packages</a>, <a href="#rb_register_toolchains-ruby_build_version">ruby_build_version</a>,
+                       <a href="#rb_register_toolchains-portable_ruby">portable_ruby</a>, <a href="#rb_register_toolchains-portable_ruby_release_suffix">portable_ruby_release_suffix</a>, <a href="#rb_register_toolchains-portable_ruby_checksums">portable_ruby_checksums</a>,
+                       <a href="#rb_register_toolchains-resolved_version">resolved_version</a>, <a href="#rb_register_toolchains-require_ruby_specific_platform_exec_constraints">require_ruby_specific_platform_exec_constraints</a>, <a href="#rb_register_toolchains-kwargs">**kwargs</a>)
 </pre>
 
 Create Ruby toolchain repositories and lazily download the Ruby interpreter.
@@ -88,10 +88,12 @@ rb_library(
 | <a id="rb_register_toolchains-version"></a>version |  a semver version of MRI, or a string like [interpreter type]-[version], or "system"   |  `None` |
 | <a id="rb_register_toolchains-version_file"></a>version_file |  .ruby-version or .tool-versions file to read version from   |  `None` |
 | <a id="rb_register_toolchains-msys2_packages"></a>msys2_packages |  extra MSYS2 packages to install   |  `["libyaml"]` |
+| <a id="rb_register_toolchains-ruby_build_version"></a>ruby_build_version |  version of [ruby-build](https://github.com/rbenv/ruby-build/releases) to install. You normally don't need to change this, unless `version` you pass is a new one which isn't available in this ruby-build yet.   |  `"20260924"` |
 | <a id="rb_register_toolchains-portable_ruby"></a>portable_ruby |  when True, downloads portable Ruby from bazel-contrib/portable-ruby instead of compiling via ruby-build. Has no effect on JRuby, TruffleRuby, or Windows.   |  `False` |
 | <a id="rb_register_toolchains-portable_ruby_release_suffix"></a>portable_ruby_release_suffix |  release suffix for portable Ruby (default "1", e.g. "2" downloads X.Y.Z-2).   |  `""` |
 | <a id="rb_register_toolchains-portable_ruby_checksums"></a>portable_ruby_checksums |  platform checksums for portable Ruby downloads, overriding built-in checksums.   |  `{}` |
 | <a id="rb_register_toolchains-resolved_version"></a>resolved_version |  the version string resolved from `version_file` by the module extension. Used to detect JRuby (which skips the multi-platform `portable_ruby` path since its archive is platform-independent).   |  `None` |
+| <a id="rb_register_toolchains-require_ruby_specific_platform_exec_constraints"></a>require_ruby_specific_platform_exec_constraints |  when True, the proxy repository's `toolchain()` registrations additionally declare this ruby's source, version, and release as exec constraints from `ruby/constraints`, and the proxy declares an `extended_host` platform for registering it. See the attr of the same name on the `toolchain` tag.   |  `False` |
 | <a id="rb_register_toolchains-kwargs"></a>kwargs |  additional parameters to the downloader for this interpreter type   |  none |
 
 

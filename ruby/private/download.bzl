@@ -18,7 +18,7 @@ _PORTABLE_RUBY_URL = "https://github.com/bazel-contrib/portable-ruby/releases/do
 # Maintained JRuby versions integrity from https://repo1.maven.org/maven2/org/jruby/jruby-dist.
 # Run the following script to update the list:
 # ruby -rjson -rnet/http -e 'puts ARGV.each_with_object({}) { |v, h| h[v] = Net::HTTP.get(URI("https://repo1.maven.org/maven2/org/jruby/jruby-dist/#{v}/jruby-dist-#{v}-bin.tar.gz.sha256")) }.to_json' <version>
-_JRUBY_VERSIONS = {
+JRUBY_VERSIONS = {
     "9.3.0.0": "2dc1f85936d3ff3adc20d90e5f4894499c585a7ea5fedec67154e2f9ecb1bc9b",
     "9.3.1.0": "4a9778c114452c0227e10e6718b2c5e128b310b9c6551be93bdd938888f3c418",
     "9.3.2.0": "26699ca02beeafa8326573c1125c57a5971ba8b94d15f84e6b3baf2594244f33",
@@ -327,8 +327,8 @@ def _install_jruby(repository_ctx, version):
 
     kwargs = {}
     sha256 = None
-    if version in _JRUBY_VERSIONS:
-        sha256 = _JRUBY_VERSIONS[version]
+    if version in JRUBY_VERSIONS:
+        sha256 = JRUBY_VERSIONS[version]
         kwargs["sha256"] = sha256
 
     download = repository_ctx.download_and_extract(
