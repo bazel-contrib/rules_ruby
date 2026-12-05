@@ -10,14 +10,17 @@ load(
     "get_transitive_deps",
     "get_transitive_srcs",
 )
-load("//ruby/private:utils.bzl", _is_windows = "is_windows")
+load(
+    "//ruby/private:utils.bzl",
+    _is_windows = "is_windows",
+    _require_java_runtime = "require_java_runtime",
+)
 
 def _rb_gem_build_impl(ctx):
     gem_builder = ctx.actions.declare_file("{}_gem_builder.rb".format(ctx.label.name))
     transitive_data = get_transitive_data(ctx.files.data, ctx.attr.deps).to_list()
     transitive_deps = get_transitive_deps(ctx.attr.deps).to_list()
     transitive_srcs = get_transitive_srcs(ctx.files.srcs, ctx.attr.deps).to_list()
-    java_toolchain = ctx.exec_groups["ruby"].toolchains["@bazel_tools//tools/jdk:runtime_toolchain_type"]
     ruby_toolchain = ctx.exec_groups["ruby"].toolchains["@rules_ruby//ruby:toolchain_type"]
     if ctx.attr.ruby != None:
         ruby_toolchain = ctx.attr.ruby[platform_common.ToolchainInfo]
@@ -28,8 +31,9 @@ def _rb_gem_build_impl(ctx):
     env.update(ruby_toolchain.env)
 
     if ruby_toolchain.version.startswith("jruby"):
-        env["JAVA_HOME"] = java_toolchain.java_runtime.java_home
-        tools.extend(java_toolchain.java_runtime.files.to_list())
+        java_runtime = _require_java_runtime(ruby_toolchain)
+        env["JAVA_HOME"] = java_runtime.java_home
+        tools.extend(java_runtime.files.to_list())
         if _is_windows(ctx):
             env["PATH"] = ruby_toolchain.ruby.dirname
 
@@ -117,10 +121,7 @@ rb_gem_build = rule(
     },
     # JRuby runs Ruby and Java tools in the same action, on the same platform.
     exec_groups = {
-        "ruby": exec_group(toolchains = [
-            "@rules_ruby//ruby:toolchain_type",
-            "@bazel_tools//tools/jdk:runtime_toolchain_type",
-        ]),
+        "ruby": exec_group(toolchains = ["@rules_ruby//ruby:toolchain_type"]),
     },
     doc = """
 Builds a Ruby gem.
