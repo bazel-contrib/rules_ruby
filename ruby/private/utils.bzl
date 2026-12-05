@@ -234,7 +234,7 @@ def to_rlocation_path(ctx, source):
     return source.short_path
 
 def require_java_runtime(toolchain):
-    """Returns the JavaRuntimeInfo of a JRuby toolchain, failing if there is none.
+    """Returns the JavaRuntimeInfo of a JRuby toolchain or fails.
 
     Args:
         toolchain: the Ruby `ToolchainInfo`
