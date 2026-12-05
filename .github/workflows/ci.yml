@@ -69,6 +69,15 @@ jobs:
         with:
           ruby-version: 3.3.12
       - run: bazel build ...
+      # Only JRuby needs a JDK, so targets on any other interpreter must not resolve a Java toolchain.
+      - if: ${{ !startsWith(matrix.ruby, 'jruby') }}
+        shell: bash
+        run: |
+          deps="$(bazel cquery --output=label 'deps(//...)')"
+          if grep -E 'remotejdk|tools/jdk:runtime_toolchain_type' <<< "$deps"; then
+            echo "::error::a target resolved a Java toolchain"
+            exit 1
+          fi
       - run: bazel run lib/gem:add-numbers 2
       - run: bazel run lib/gem:print-version
       - run: bazel run "@ruby" "--" -e "puts RUBY_VERSION"

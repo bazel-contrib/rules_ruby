@@ -92,6 +92,7 @@ rb_toolchain(
         "@platforms//os:windows": "dist/bin/{gem_binary_name}.cmd",
         "//conditions:default": "dist/bin/{gem_binary_name}",
     }),
+    java_runtime = {java_runtime},
     ruby = ":ruby_file",
     version = "{version}",
 )
