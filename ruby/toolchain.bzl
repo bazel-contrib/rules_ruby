@@ -58,11 +58,7 @@ runs, so no absolute path is stored in the toolchain.
             doc = "All files necessary for toolchain",
         ),
         "java_runtime": attr.label(
-            doc = """
-JDK that JRuby uses, for example `@bazel_tools//tools/jdk:current_java_runtime`.
-Required for JRuby toolchains. Leave it unset for interpreters that do not need Java,
-so that builds using them do not resolve a Java toolchain.
-""",
+            doc = "JDK for JRuby, e.g. `@bazel_tools//tools/jdk:current_java_runtime`. Required for JRuby only.",
             providers = [java_common.JavaRuntimeInfo],
         ),
     },
