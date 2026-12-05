@@ -18,6 +18,7 @@ load(
     _convert_env_to_script = "convert_env_to_script",
     _is_windows = "is_windows",
     _normalize_path = "normalize_path",
+    _require_java_runtime = "require_java_runtime",
     _to_rlocation_path = "to_rlocation_path",
 )
 
@@ -177,9 +178,9 @@ def rb_binary_impl(ctx):
     tools.append(ctx.file._runfiles_helper)
 
     if ruby_toolchain.version.startswith("jruby"):
-        java_toolchain = ctx.toolchains["@bazel_tools//tools/jdk:runtime_toolchain_type"]
-        tools.extend(java_toolchain.java_runtime.files.to_list())
-        java_bin = java_toolchain.java_runtime.java_executable_runfiles_path[3:]
+        java_runtime = _require_java_runtime(ruby_toolchain)
+        tools.extend(java_runtime.files.to_list())
+        java_bin = java_runtime.java_executable_runfiles_path[3:]
 
     for dep in transitive_deps.to_list():
         if BundlerInfo in dep:
@@ -271,7 +272,6 @@ rb_binary = rule(
     ),
     toolchains = [
         "@rules_ruby//ruby:toolchain_type",
-        "@bazel_tools//tools/jdk:runtime_toolchain_type",
     ],
     doc = """
 Runs a Ruby binary.

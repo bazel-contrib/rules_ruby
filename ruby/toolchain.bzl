@@ -1,5 +1,10 @@
 "Define a Bazel toolchain for a Ruby interpreter"
 
+load("@rules_java//java:defs.bzl", "java_common")
+
+def _runtime(target):
+    return target[java_common.JavaRuntimeInfo] if target else None
+
 def _rb_toolchain_impl(ctx):
     return platform_common.ToolchainInfo(
         ruby = ctx.executable.ruby,
@@ -9,6 +14,7 @@ def _rb_toolchain_impl(ctx):
         env = ctx.attr.env,
         bundle_build_env = ctx.attr.bundle_build_env,
         files = ctx.files.files,
+        java_runtime = _runtime(ctx.attr.java_runtime),
     )
 
 rb_toolchain = rule(
@@ -50,6 +56,14 @@ runs, so no absolute path is stored in the toolchain.
         "files": attr.label_list(
             allow_files = True,
             doc = "All files necessary for toolchain",
+        ),
+        "java_runtime": attr.label(
+            doc = """
+JDK that JRuby uses, for example `@bazel_tools//tools/jdk:current_java_runtime`.
+Required for JRuby toolchains. Leave it unset for interpreters that do not need Java,
+so that builds using them do not resolve a Java toolchain.
+""",
+            providers = [java_common.JavaRuntimeInfo],
         ),
     },
 )

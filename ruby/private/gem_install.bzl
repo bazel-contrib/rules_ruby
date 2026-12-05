@@ -6,6 +6,7 @@ load(
     _convert_env_to_script = "convert_env_to_script",
     _is_windows = "is_windows",
     _normalize_path = "normalize_path",
+    _require_java_runtime = "require_java_runtime",
     _resolve_bundle_build_env = "resolve_bundle_build_env",
 )
 
@@ -25,9 +26,9 @@ def _rb_gem_install_impl(ctx):
     tools.extend(toolchain.files)
 
     if toolchain.version.startswith("jruby"):
-        java_toolchain = ctx.exec_groups["ruby"].toolchains["@bazel_tools//tools/jdk:runtime_toolchain_type"]
-        tools.extend(java_toolchain.java_runtime.files.to_list())
-        env.update({"JAVA_HOME": java_toolchain.java_runtime.java_home})
+        java_runtime = _require_java_runtime(toolchain)
+        tools.extend(java_runtime.files.to_list())
+        env.update({"JAVA_HOME": java_runtime.java_home})
 
     if _is_windows(ctx):
         gem_install = ctx.actions.declare_file("gem_install_{}.cmd".format(ctx.label.name))
@@ -95,10 +96,7 @@ rb_gem_install = rule(
     },
     # JRuby runs Ruby and Java tools in the same action, on the same platform.
     exec_groups = {
-        "ruby": exec_group(toolchains = [
-            "@rules_ruby//ruby:toolchain_type",
-            "@bazel_tools//tools/jdk:runtime_toolchain_type",
-        ]),
+        "ruby": exec_group(toolchains = ["@rules_ruby//ruby:toolchain_type"]),
     },
     doc = """
 Installs a built Ruby gem.
