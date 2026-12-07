@@ -11,6 +11,18 @@ load(
     _to_rlocation_path = "to_rlocation_path",
 )
 
+# Loaded into every Ruby the install starts: maps the sandbox and output paths out of debug info.
+_REPRODUCIBLE_PATHS_RB = """require "rbconfig"
+root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
+unless root.empty?
+  config = RbConfig::MAKEFILE_CONFIG
+  config["RULES_RUBY_BUILD_ROOT"] = root
+  config["RULES_RUBY_BUNDLE_PATH"] = ENV["RULES_RUBY_BUNDLE_PATH"]
+  flags = "-gno-record-gcc-switches -ffile-prefix-map=$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd -ffile-prefix-map=$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"
+  %w[CC CXX].each { |name| config[name] = "#{config[name]} #{flags}" }
+end
+"""
+
 def _jars_home(ctx, jars, jars_path):
     # Runtime environment includes JARS_HOME for JRuby to find pre-downloaded JARs,
     # but it needs to be an rlocation path that can be resolved at runtime.
@@ -128,10 +140,15 @@ def _rb_bundle_install_impl(ctx):
     else:
         binstubs_cmd = 'mkdir -p "{}"'.format(binstubs.path)
 
+    reproducible_paths = ctx.actions.declare_file("bundle_install_{}_reproducible_paths.rb".format(ctx.label.name))
+    ctx.actions.write(reproducible_paths, _REPRODUCIBLE_PATHS_RB)
+
     ctx.actions.expand_template(
         template = template,
         output = script,
         substitutions = {
+            "{bundle_path}": bundle_path.path,
+            "{reproducible_paths}": reproducible_paths.path,
             "{env}": _convert_env_to_script(ctx, env),
             "{bundler_exe}": _normalize_path(ctx, bundler_exe),
             "{ruby_path}": _normalize_path(ctx, toolchain.ruby.path),
@@ -146,7 +163,7 @@ def _rb_bundle_install_impl(ctx):
     ctx.actions.run(
         exec_group = "ruby",
         executable = script,
-        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
+        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock, reproducible_paths] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
         outputs = [binstubs, bundle_path],
         mnemonic = "BundleInstall",
         progress_message = "Running bundle install (%{label})",
