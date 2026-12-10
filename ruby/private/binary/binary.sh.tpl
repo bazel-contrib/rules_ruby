@@ -88,7 +88,7 @@ elif [ "{locate_binary_in_runfiles}" = "fallback" ]; then
     # On MRI, SimpleCov's root is the working directory. With only a runfiles
     # manifest, rlocation returns main's source path outside it, so coverage
     # would drop main and the files it loads relative to itself.
-    binary="{binary_fallback}"
+    binary="./{binary_fallback}"
   fi
 else
   binary="{binary}"
