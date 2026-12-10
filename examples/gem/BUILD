@@ -53,6 +53,23 @@ sh_test(
 )
 
 rb_binary(
+    name = "print-main",
+    srcs = ["print_main.rb"],
+    main = "print_main.rb",
+)
+
+sh_test(
+    name = "coverage_main_path_test",
+    srcs = ["coverage_main_path_check.sh"],
+    args = ["$(rootpath :print-main)"],
+    data = [":print-main"],
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
+
+rb_binary(
     name = "rake",
     main = "@bundle//bin:rake",
     deps = [

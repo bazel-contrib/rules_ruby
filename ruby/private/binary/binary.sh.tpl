@@ -84,6 +84,9 @@ elif [ "{locate_binary_in_runfiles}" = "fallback" ]; then
   binary="$(rlocation "{binary}" 2>/dev/null || true)"
   if [ -z "$binary" ] || [ ! -f "$binary" ]; then
     binary="{binary_fallback}"
+  elif [[ "${COVERAGE:-}" == "1" && "$binary" -ef "{binary_fallback}" ]]; then
+    # On MRI, SimpleCov keeps only files under the physical working directory.
+    binary="$(pwd -P)/{binary_fallback}"
   fi
 else
   binary="{binary}"
