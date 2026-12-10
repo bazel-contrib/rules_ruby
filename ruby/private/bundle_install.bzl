@@ -11,15 +11,32 @@ load(
     _to_rlocation_path = "to_rlocation_path",
 )
 
-# Loaded into every Ruby the install starts: maps the sandbox and output paths out of debug info.
+# Loaded into every Ruby the install starts: maps the sandbox and output paths out of compiler output.
 _REPRODUCIBLE_PATHS_RB = """require "rbconfig"
 root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
 unless root.empty?
   config = RbConfig::MAKEFILE_CONFIG
   config["RULES_RUBY_BUILD_ROOT"] = root
   config["RULES_RUBY_BUNDLE_PATH"] = ENV["RULES_RUBY_BUNDLE_PATH"]
-  flags = "-gno-record-gcc-switches -ffile-prefix-map=$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd -ffile-prefix-map=$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"
-  %w[CC CXX].each { |name| config[name] = "#{config[name]} #{flags}" }
+  maps = ["$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd", "$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"]
+  %w[CC CXX].each do |name|
+    key = "RULES_RUBY_#{name}_FLAGS"
+    unless ENV.key?(key)
+      cc = RbConfig::CONFIG[name].to_s
+      accepts = lambda do |flag|
+        !cc.empty? && system("#{cc} #{flag} -x c -c -o #{File::NULL} #{File::NULL}", out: File::NULL, err: File::NULL)
+      end
+      flags = []
+      flags << "-gno-record-gcc-switches" if accepts.call("-gno-record-gcc-switches")
+      if accepts.call("-ffile-prefix-map=/a=/b")
+        flags += maps.map { |m| "-ffile-prefix-map=#{m}" }
+      elsif accepts.call("-fdebug-prefix-map=/a=/b")
+        flags += maps.map { |m| "-fdebug-prefix-map=#{m}" }
+      end
+      ENV[key] = flags.join(" ")
+    end
+    config[name] = "#{config[name]} #{ENV[key]}" unless ENV[key].empty?
+  end
 end
 """
 
