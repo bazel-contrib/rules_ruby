@@ -78,9 +78,11 @@ bzl_library(
     visibility = ["//ruby:__subpackages__"],
     deps = [
         ":download",
+        ":portable_ruby_checksums",
         "//ruby/private/toolchain:hub",
         "//ruby/private/toolchain:platforms",
         "//ruby/private/toolchain:repository_proxy",
+        "//ruby/private/toolchain:selection",
     ],
 )
 

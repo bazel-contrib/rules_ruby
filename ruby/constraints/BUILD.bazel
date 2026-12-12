@@ -1,0 +1,70 @@
+# Definitions for the addtional constraints set when `require_ruby_specific_platform_exec_constraints = True`.
+#
+# The source enum lives in values.bzl; the static values here are
+# named by its members. Version and release values are never static
+# here: the declarer of each ruby (the toolchain proxy repo) declares
+# the values it needs.
+#
+
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load(":values.bzl", "RUBY_SOURCES")
+
+package(default_visibility = ["//visibility:public"])
+
+
+# the ruby version to constrain ourselves to. i.e. 4.0.9
+constraint_setting(
+    name = "ruby_version",
+    default_constraint_value = ":version_unconstrained",
+)
+
+# default ruby_version
+constraint_value(
+    name = "version_unconstrained",
+    constraint_setting = ":ruby_version",
+)
+
+# the release specific identifier to require.
+# Value format depends on the ruby_source chosen.
+# May be a SHA, or a release identifier like 4.0.9-ubuntu-10
+constraint_setting(
+    name = "ruby_release",
+    default_constraint_value = ":release_unconstrained",
+)
+
+#default ruby_release
+constraint_value(
+    name = "release_unconstrained",
+    constraint_setting = ":ruby_release",
+)
+
+# the ruby source, we need to use. Typically defined by RUBY_SOURCES.
+# This represents the kind and origin of the ruby you want to use.
+# it is to differentiate between portable and ruby-build when version and release might otherwise match
+constraint_setting(
+    name = "ruby_source",
+    default_constraint_value = ":source_unconstrained",
+)
+
+#default ruby_source
+constraint_value(
+    name = "source_unconstrained",
+    constraint_setting = ":ruby_source",
+)
+
+# declare all the known ruby sources
+# if a ruby is removed from RUBY_SOURCES, it should probably be listed here explicitly,
+# so as to not break external consumers.
+[
+    constraint_value(
+        name = ruby_source,
+        constraint_setting = ":ruby_source",
+    )
+    for ruby_source in RUBY_SOURCES
+]
+
+bzl_library(
+    name = "values",
+    srcs = ["values.bzl"],
+    visibility = ["//ruby:__subpackages__"],
+)
