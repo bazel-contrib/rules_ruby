@@ -13,6 +13,7 @@ load(
 
 # Loaded into every Ruby the install starts: maps the sandbox and output paths out of compiler output.
 _REPRODUCIBLE_PATHS_RB = """require "rbconfig"
+require "tmpdir"
 root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
 unless root.empty?
   config = RbConfig::MAKEFILE_CONFIG
@@ -36,6 +37,17 @@ unless root.empty?
       ENV[key] = flags.join(" ")
     end
     config[name] = "#{config[name]} #{ENV[key]}" unless ENV[key].empty?
+  end
+
+  # Mach-O linkers record the absolute path of every object file (the debug map)
+  # in the extension. -ffile-prefix-map does not reach it; -oso_prefix does.
+  if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
+    cc = RbConfig::CONFIG["CC"].to_s
+    flag = "-Wl,-oso_prefix,#{root}/"
+    ok = Dir.mktmpdir do |dir|
+      !cc.empty? && system("echo 'int main(void){return 0;}' | #{cc} #{flag} -x c -o #{dir}/probe -", out: File::NULL, err: File::NULL)
+    end
+    config["DLDFLAGS"] = "#{config["DLDFLAGS"]} #{flag}" if ok
   end
 end
 """
