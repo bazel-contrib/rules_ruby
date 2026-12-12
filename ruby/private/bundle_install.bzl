@@ -11,6 +11,47 @@ load(
     _to_rlocation_path = "to_rlocation_path",
 )
 
+# Loaded into every Ruby the install starts: maps the sandbox and output paths out of compiler output.
+_REPRODUCIBLE_PATHS_RB = """require "rbconfig"
+require "tmpdir"
+root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
+unless root.empty?
+  config = RbConfig::MAKEFILE_CONFIG
+  config["RULES_RUBY_BUILD_ROOT"] = root
+  config["RULES_RUBY_BUNDLE_PATH"] = ENV["RULES_RUBY_BUNDLE_PATH"]
+  maps = ["$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd", "$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"]
+  %w[CC CXX].each do |name|
+    key = "RULES_RUBY_#{name}_FLAGS"
+    unless ENV.key?(key)
+      cc = RbConfig::CONFIG[name].to_s
+      accepts = lambda do |flag|
+        !cc.empty? && system("#{cc} #{flag} -x c -c -o #{File::NULL} #{File::NULL}", out: File::NULL, err: File::NULL)
+      end
+      flags = []
+      flags << "-gno-record-gcc-switches" if accepts.call("-gno-record-gcc-switches")
+      if accepts.call("-ffile-prefix-map=/a=/b")
+        flags += maps.map { |m| "-ffile-prefix-map=#{m}" }
+      elsif accepts.call("-fdebug-prefix-map=/a=/b")
+        flags += maps.map { |m| "-fdebug-prefix-map=#{m}" }
+      end
+      ENV[key] = flags.join(" ")
+    end
+    config[name] = "#{config[name]} #{ENV[key]}" unless ENV[key].empty?
+  end
+
+  # Mach-O linkers record the absolute path of every object file (the debug map)
+  # in the extension. -ffile-prefix-map does not reach it; -oso_prefix does.
+  if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
+    cc = RbConfig::CONFIG["CC"].to_s
+    flag = "-Wl,-oso_prefix,#{root}/"
+    ok = Dir.mktmpdir do |dir|
+      !cc.empty? && system("echo 'int main(void){return 0;}' | #{cc} #{flag} -x c -o #{dir}/probe -", out: File::NULL, err: File::NULL)
+    end
+    config["DLDFLAGS"] = "#{config["DLDFLAGS"]} #{flag}" if ok
+  end
+end
+"""
+
 def _jars_home(ctx, jars, jars_path):
     # Runtime environment includes JARS_HOME for JRuby to find pre-downloaded JARs,
     # but it needs to be an rlocation path that can be resolved at runtime.
@@ -128,10 +169,15 @@ def _rb_bundle_install_impl(ctx):
     else:
         binstubs_cmd = 'mkdir -p "{}"'.format(binstubs.path)
 
+    reproducible_paths = ctx.actions.declare_file("bundle_install_{}_reproducible_paths.rb".format(ctx.label.name))
+    ctx.actions.write(reproducible_paths, _REPRODUCIBLE_PATHS_RB)
+
     ctx.actions.expand_template(
         template = template,
         output = script,
         substitutions = {
+            "{bundle_path}": bundle_path.path,
+            "{reproducible_paths}": reproducible_paths.path,
             "{env}": _convert_env_to_script(ctx, env),
             "{bundler_exe}": _normalize_path(ctx, bundler_exe),
             "{ruby_path}": _normalize_path(ctx, toolchain.ruby.path),
@@ -146,7 +192,7 @@ def _rb_bundle_install_impl(ctx):
     ctx.actions.run(
         exec_group = "ruby",
         executable = script,
-        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
+        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock, reproducible_paths] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
         outputs = [binstubs, bundle_path],
         mnemonic = "BundleInstall",
         progress_message = "Running bundle install (%{label})",

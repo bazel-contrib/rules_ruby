@@ -46,6 +46,17 @@ sh_test(
 )
 
 sh_test(
+    name = "reproducible_install_check_test",
+    srcs = ["reproducible_install_check.sh"],
+    data = ["@bundle"],
+    target_compatible_with = select({
+        # The install script for Windows is not covered.
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
+
+sh_test(
     name = "launcher_env_check_test",
     srcs = ["launcher_env_check.sh"],
     args = ["$(location //lib/gem:add-numbers)"],
