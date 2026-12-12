@@ -1,3 +1,4 @@
+load(":bundle_install_tests.bzl", "bundle_install_test_suite")
 load(":download_tests.bzl", "download_test_suite")
 load(":jars_downloader_tests.bzl", "jars_downloader_test_suite")
 load(":repository_proxy_tests.bzl", "repository_proxy_test_suite")
@@ -13,3 +14,5 @@ utils_test_suite()
 toolchain_selection_test_suite()
 
 download_test_suite()
+
+bundle_install_test_suite()
