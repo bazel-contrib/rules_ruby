@@ -46,6 +46,15 @@ def _rb_bundle_install_impl(ctx):
     tools.extend(toolchain.files)
     bundler_exe = toolchain.bundle.path
 
+    build_tools = []
+    for target in ctx.attr.build_tools:
+        tool = target[DefaultInfo].files_to_run
+        if not tool or not tool.executable:
+            fail("build_tools entry %s must be executable" % target.label)
+        tools.append(tool)
+        tools.extend(target[DefaultInfo].files.to_list())
+        build_tools.append(tool.executable)
+
     for gem in ctx.attr.gems:
         if gem[GemInfo].name == "bundler":
             # Use Bundler version defined in Gemfile.lock.
@@ -89,12 +98,13 @@ def _rb_bundle_install_impl(ctx):
         script = ctx.actions.declare_file("bundle_install_{}.cmd".format(ctx.label.name))
         template = ctx.file._bundle_install_cmd_tpl
         path = attr_env.get("PATH", "%PATH%")
-        env.update({"PATH": _normalize_path(ctx, toolchain.ruby.dirname) + ";" + path})
+        env["PATH"] = "{};%bundle_build_path%{}".format(_normalize_path(ctx, toolchain.ruby.dirname), path)
     else:
         script = ctx.actions.declare_file("bundle_install_{}.sh".format(ctx.label.name))
         template = ctx.file._bundle_install_sh_tpl
         path = attr_env.get("PATH", "$PATH")
-        env.update({"PATH": toolchain.ruby.dirname + ":" + path})
+
+        env["PATH"] = '"{}:$bundle_build_path"{}'.format(toolchain.ruby.dirname, path)
 
     # Calculate relative location between BUNDLE_GEMFILE and BUNDLE_PATH.
     relative_dir = "../../"
@@ -143,9 +153,12 @@ def _rb_bundle_install_impl(ctx):
         },
     )
 
+    args = ctx.actions.args()
+    args.add_all(build_tools, uniquify = True)
     ctx.actions.run(
         exec_group = "ruby",
         executable = script,
+        arguments = [args],
         inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
         outputs = [binstubs, bundle_path],
         mnemonic = "BundleInstall",
@@ -233,6 +246,10 @@ rb_bundle_install = rule(
                   "expansion against `data`. For example " +
                   "`[\"--target-rbconfig\", \"$(location //path:rbconfig.rb)\"]` " +
                   "to install a different platform's precompiled gems (cross-platform bundle).",
+        ),
+        "build_tools": attr.label_list(
+            cfg = config.exec(exec_group = "ruby"),
+            doc = "Executables added to PATH during bundle installation. They are not added to the bundle's runtime environment.",
         ),
         "data": attr.label_list(
             allow_files = True,

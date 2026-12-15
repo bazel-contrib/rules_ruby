@@ -103,15 +103,14 @@ def convert_env_to_script(ctx, env):
     """
     environment = []
     if is_windows(ctx):
-        export_command = "set"
+        assignment = 'set "{}={}"'
         newline = "\r\n"  # keep the generated .cmd CRLF; see BATCH_RLOCATION_FUNCTION
     else:
-        export_command = "export"
+        assignment = "export {}={}"
         newline = "\n"
 
     for (name, value) in env.items():
-        command = "{command} {name}={value}".format(command = export_command, name = name, value = value)
-        environment.append(command)
+        environment.append(assignment.format(name, value))
 
     return newline.join(environment)
 
