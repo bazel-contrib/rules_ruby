@@ -39,6 +39,7 @@ content changes invalidate the repository. The static `env` takes precedence \
 for the same variable.\
 """),
     "extra_args": attr.string_list(doc = "Extra arguments appended to `bundle install`. Supports `$(location ...)` against `data`."),
+    "build_tools": attr.label_list(doc = "Executables on PATH while installing the bundle."),
     "data": attr.label_list(doc = "Files referenced from `extra_args` via `$(location ...)`."),
     "binstubs": attr.bool(default = True, doc = "Run `bundle binstubs --all` after install. Set False for cross-platform bundles."),
     "gemfile": attr.label(),
@@ -92,6 +93,7 @@ def _ruby_module_extension(module_ctx):
                 env_file = bundle_fetch.env_file,
                 extra_args = bundle_fetch.extra_args,
                 data = [str(label) for label in bundle_fetch.data],
+                build_tools = [str(label) for label in bundle_fetch.build_tools],
                 binstubs = bundle_fetch.binstubs,
                 gemfile = bundle_fetch.gemfile,
                 gemfile_lock = bundle_fetch.gemfile_lock,
@@ -119,7 +121,7 @@ def _ruby_module_extension(module_ctx):
         rb_register_toolchains(
             name = name,
             resolved_version = _resolve_version(module_ctx, struct(**config)),
-            **config
+            **config,
         )
 
     direct_dep_names = {name: None for name in direct_dep_names}.keys()

@@ -260,6 +260,7 @@ def _rb_bundle_fetch_impl(repository_ctx):
             "{env}": repr(env_file_env | repository_ctx.attr.env),
             "{extra_args}": repr(repository_ctx.attr.extra_args),
             "{data}": _join_and_indent(repository_ctx.attr.data),
+            "{build_tools}": repr(repository_ctx.attr.build_tools),
             "{binstubs}": repr(repository_ctx.attr.binstubs),
             "{ruby}": ruby_toolchain_attr,
         },
@@ -274,6 +275,7 @@ def _rb_bundle_fetch_impl(repository_ctx):
             "env": repository_ctx.attr.env,
             "extra_args": repository_ctx.attr.extra_args,
             "data": repository_ctx.attr.data,
+            "build_tools": repository_ctx.attr.build_tools,
             "binstubs": repository_ctx.attr.binstubs,
             "bundler_remote": repository_ctx.attr.bundler_remote,
             "bundler_checksums": repository_ctx.attr.bundler_checksums,
@@ -338,6 +340,9 @@ for the same variable.""",
             default = True,
             doc = "Forwarded to the generated rb_bundle_install `binstubs` (set False " +
                   "to skip `bundle binstubs --all` for cross-platform bundles).",
+        ),
+        "build_tools": attr.string_list(
+            doc = "Canonical labels forwarded to rb_bundle_install build_tools.",
         ),
         "data": attr.string_list(
             doc = "Labels (as canonical strings) referenced from `extra_args` via " +

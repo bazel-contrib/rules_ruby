@@ -8,6 +8,7 @@ rb_bundle_install(
     name = "{name}",
     srcs = {srcs},
     data = {data},
+    build_tools = {build_tools},
     env = {env},
     extra_args = {extra_args},
     binstubs = {binstubs},
