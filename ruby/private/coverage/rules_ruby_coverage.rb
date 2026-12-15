@@ -27,6 +27,23 @@ if ENV['COVERAGE'] == '1'
     # SimpleCov 1.x deprecates add_filter in favor of skip, which 0.22 lacks.
     skip_filter = SimpleCov.respond_to?(:skip) ? :skip : :add_filter
 
+    # MRI loads a file required with require_relative from the real path of the
+    # requiring file, outside the runfiles directory that is the SimpleCov root.
+    # Report such files by their runfiles path, so the root filter keeps them.
+    src_file = ENV['COVERAGE_SRC_FILE'].to_s
+    src_path = File.join(Dir.pwd, src_file)
+    src_real_path = File.file?(src_path) ? File.realpath(src_path) : src_path
+    if RUBY_ENGINE != 'jruby' && src_real_path != src_path && src_real_path.end_with?("/#{src_file}")
+      require 'coverage'
+      real_root = src_real_path.delete_suffix(src_file)
+      runfiles_root = "#{Dir.pwd}/"
+      to_runfiles = ->(file) { file.start_with?(real_root) ? runfiles_root + file.delete_prefix(real_root) : file }
+      Coverage.singleton_class.prepend(Module.new do
+        define_method(:result) { |**kwargs| super(**kwargs).transform_keys(&to_runfiles) }
+        define_method(:peek_result) { super().transform_keys(&to_runfiles) }
+      end)
+    end
+
     SimpleCov.start do
       if RUBY_ENGINE == 'jruby'
         # JRuby resolves files to their absolute realpaths (outside the sandbox).
