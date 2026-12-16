@@ -5,6 +5,7 @@ load(
     "//ruby/private:download.bzl",
     _is_reproducible = "is_reproducible",
     _portable_ruby_bundle_build_env = "portable_ruby_bundle_build_env",
+    _rubyinstaller_host_error = "rubyinstaller_host_error",
 )
 
 def _portable_ruby_bundle_build_env_test_impl(ctx):
@@ -62,12 +63,29 @@ def _is_reproducible_test_impl(ctx):
 
     return unittest.end(env)
 
+def _rubyinstaller_host_error_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    asserts.equals(env, None, _rubyinstaller_host_error("windows 11", "x86_64_windows"))
+    asserts.equals(env, None, _rubyinstaller_host_error("Windows Server 2022", "arm64_windows"))
+
+    # Other hosts fail before the installer is downloaded.
+    for os_name in ["linux", "mac os x"]:
+        error = _rubyinstaller_host_error(os_name, "x86_64_windows")
+        asserts.true(env, error != None, "no error on " + os_name)
+        asserts.true(env, "x86_64_windows" in error, error)
+        asserts.true(env, os_name in error, error)
+
+    return unittest.end(env)
+
 portable_ruby_bundle_build_env_test = unittest.make(_portable_ruby_bundle_build_env_test_impl)
 is_reproducible_test = unittest.make(_is_reproducible_test_impl)
+rubyinstaller_host_error_test = unittest.make(_rubyinstaller_host_error_test_impl)
 
 def download_test_suite():
     unittest.suite(
         "download_tests",
         portable_ruby_bundle_build_env_test,
         is_reproducible_test,
+        rubyinstaller_host_error_test,
     )
