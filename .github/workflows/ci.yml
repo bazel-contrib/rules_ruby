@@ -85,10 +85,17 @@ jobs:
           MSYS_NO_PATHCONV: 1
         run: |
           # //spec:plain has no bundle and must still pass under coverage.
-          bazel coverage //spec:add //spec:plain
+          bazel coverage //spec:add //spec:plain //spec:relative
           COVERAGE_FILE=bazel-testlogs/spec/add/coverage.dat
           if ! grep -q "SF:.*lib/gem/add.rb" "$COVERAGE_FILE"; then
             echo "Error: Coverage report does not contain expected file coverage"
+            cat "$COVERAGE_FILE"
+            exit 1
+          fi
+          # //spec:relative loads lib/gem/subtract.rb with require_relative.
+          COVERAGE_FILE=bazel-testlogs/spec/relative/coverage.dat
+          if ! grep -q "SF:.*lib/gem/subtract.rb" "$COVERAGE_FILE"; then
+            echo "Error: Coverage report does not contain the file loaded with require_relative"
             cat "$COVERAGE_FILE"
             exit 1
           fi

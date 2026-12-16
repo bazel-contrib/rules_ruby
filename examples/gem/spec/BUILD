@@ -29,6 +29,18 @@ rb_test(
     main = "plain_test.rb",
 )
 
+rb_test(
+    name = "relative",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["relative_test.rb"],
+    main = "relative_test.rb",
+    deps = [
+        "//lib/gem:subtract",
+        "@bundle",
+    ],
+)
+
 rb_library(
     name = "env_spec",
     srcs = ["env_spec.rb"],
