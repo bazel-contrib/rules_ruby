@@ -38,9 +38,28 @@ if ENV['COVERAGE'] == '1'
       real_root = src_real_path.delete_suffix(src_file)
       runfiles_root = "#{Dir.pwd}/"
       to_runfiles = ->(file) { file.start_with?(real_root) ? runfiles_root + file.delete_prefix(real_root) : file }
+      # A file loaded through both paths has two entries; add up their counts.
+      merge = lambda do |key, a, b|
+        case a
+        when Hash then a.merge(b) { |k, x, y| merge.call(k, x, y) }
+        when Integer then a + b
+        when Array
+          # Line numbers for oneshot_lines, per-line counts otherwise.
+          next a | b if key == :oneshot_lines
+
+          a.zip(b).map { |x, y| (x || y) && (x.to_i + y.to_i) }
+        else b
+        end
+      end
+      normalize = lambda do |result|
+        result.each_with_object({}) do |(file, coverage), normalized|
+          file = to_runfiles.call(file)
+          normalized[file] = normalized.key?(file) ? merge.call(nil, normalized[file], coverage) : coverage
+        end
+      end
       Coverage.singleton_class.prepend(Module.new do
-        define_method(:result) { |**kwargs| super(**kwargs).transform_keys(&to_runfiles) }
-        define_method(:peek_result) { super().transform_keys(&to_runfiles) }
+        define_method(:result) { |**kwargs| normalize.call(super(**kwargs)) }
+        define_method(:peek_result) { normalize.call(super()) }
       end)
     end
 
