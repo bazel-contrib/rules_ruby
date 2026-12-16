@@ -192,6 +192,9 @@ def _rb_download_impl(repository_ctx):
         # Windows tarballs. Applies whether the platform was inferred from the
         # host (single-platform mode) or set explicitly via the `platform` attr
         # (multi-platform mode picking the Windows per-platform repo).
+        host_error = rubyinstaller_host_error(repository_ctx.os.name, platform)
+        if host_error:
+            fail(host_error)
         _install_via_rubyinstaller(repository_ctx, version)
     elif repository_ctx.attr.portable_ruby:
         sha256 = _install_portable_ruby(
@@ -306,6 +309,25 @@ def is_reproducible(version, portable_ruby, is_windows_target, platform, sha256)
     if version == "system" or version.startswith("truffleruby"):
         return False
     return True
+
+def rubyinstaller_host_error(os_name, platform):
+    """Returns why RubyInstaller cannot install Ruby on this host, or None.
+
+    RubyInstaller is a Windows executable, so a Windows toolchain repository
+    can only be fetched on a Windows host. Checking before the download keeps
+    a non-Windows host from downloading the installer only to fail running it.
+
+    Args:
+        os_name: `repository_ctx.os.name` of the host
+        platform: the Windows platform the repository targets
+
+    Returns:
+        an error message, or None on a Windows host
+    """
+    if os_name.lower().startswith("windows"):
+        return None
+    return ("Ruby for {} installs with RubyInstaller, which runs only on Windows, " +
+            "not on a {} host. Fetch this repository on Windows.").format(platform, os_name)
 
 def _read_version_from_file(repository_ctx):
     version = repository_ctx.read(repository_ctx.attr.version_file).strip("\r\n")
