@@ -2,11 +2,14 @@
 
 load("//ruby/private:binary.bzl", "generate_rb_binary_script", BINARY_ATTRS = "ATTRS")
 load("//ruby/private:library.bzl", LIBRARY_ATTRS = "ATTRS")
-load("//ruby/private:utils.bzl", _to_rlocation_path = "to_rlocation_path")
+load(
+    "//ruby/private:utils.bzl",
+    _require_java_runtime = "require_java_runtime",
+    _to_rlocation_path = "to_rlocation_path",
+)
 
 def _rb_gem_push_impl(ctx):
     env = {}
-    java_toolchain = ctx.toolchains["@bazel_tools//tools/jdk:runtime_toolchain_type"]
     ruby_toolchain = ctx.toolchains["@rules_ruby//ruby:toolchain_type"]
     if ctx.attr.ruby != None:
         ruby_toolchain = ctx.attr.ruby[platform_common.ToolchainInfo]
@@ -16,8 +19,9 @@ def _rb_gem_push_impl(ctx):
     java_bin = ""
 
     if ruby_toolchain.version.startswith("jruby"):
-        tools.extend(java_toolchain.java_runtime.files.to_list())
-        java_bin = java_toolchain.java_runtime.java_executable_runfiles_path[3:]
+        java_runtime = _require_java_runtime(ruby_toolchain)
+        tools.extend(java_runtime.files.to_list())
+        java_bin = java_runtime.java_executable_runfiles_path[3:]
 
     env.update(ruby_toolchain.env)
     env.update(ctx.attr.env)
@@ -69,7 +73,6 @@ Gem file to push to RubyGems. You would usually use an output of `rb_gem_build()
     ),
     toolchains = [
         "@rules_ruby//ruby:toolchain_type",
-        "@bazel_tools//tools/jdk:runtime_toolchain_type",
     ],
     doc = """
 Pushes a built Ruby gem.

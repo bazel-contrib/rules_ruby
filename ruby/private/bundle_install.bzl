@@ -7,6 +7,7 @@ load(
     _convert_env_to_script = "convert_env_to_script",
     _is_windows = "is_windows",
     _normalize_path = "normalize_path",
+    _require_java_runtime = "require_java_runtime",
     _resolve_bundle_build_env = "resolve_bundle_build_env",
     _to_rlocation_path = "to_rlocation_path",
 )
@@ -74,11 +75,11 @@ def _rb_bundle_install_impl(ctx):
     jars_home_strip_suffix = ""
 
     if toolchain.version.startswith("jruby"):
-        java_toolchain = ctx.exec_groups["ruby"].toolchains["@bazel_tools//tools/jdk:runtime_toolchain_type"]
-        tools.extend(java_toolchain.java_runtime.files.to_list())
+        java_runtime = _require_java_runtime(toolchain)
+        tools.extend(java_runtime.files.to_list())
         env.update({
             "JARS_SKIP": "true",  # Avoid installing extra dependencies during install.
-            "JAVA_HOME": java_toolchain.java_runtime.java_home,
+            "JAVA_HOME": java_runtime.java_home,
         })
         jars_info = _jars_home(ctx, jar_files, ctx.attr.jars_path)
         jars_home_strip_suffix = jars_info.strip
@@ -257,10 +258,7 @@ rb_bundle_install = rule(
     },
     # JRuby runs Ruby and Java tools in the same action, on the same platform.
     exec_groups = {
-        "ruby": exec_group(toolchains = [
-            "@rules_ruby//ruby:toolchain_type",
-            "@bazel_tools//tools/jdk:runtime_toolchain_type",
-        ]),
+        "ruby": exec_group(toolchains = ["@rules_ruby//ruby:toolchain_type"]),
     },
     doc = """
 Installs Bundler dependencies from cached gems.

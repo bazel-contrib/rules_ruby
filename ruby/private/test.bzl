@@ -16,7 +16,6 @@ rb_test = rule(
     ),
     toolchains = [
         "@rules_ruby//ruby:toolchain_type",
-        "@bazel_tools//tools/jdk:runtime_toolchain_type",
     ],
     doc = """
 Runs a Ruby test.

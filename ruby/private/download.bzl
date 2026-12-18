@@ -232,6 +232,7 @@ def _rb_download_impl(repository_ctx):
             "{env}": repr(env),
             "{bundle_build_env}": repr(bundle_build_env),
             "{includes}": repr(includes),
+            "{java_runtime}": repr("@bazel_tools//tools/jdk:current_java_runtime" if engine == "jruby" else None),
         },
     )
 
