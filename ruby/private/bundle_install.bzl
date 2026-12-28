@@ -186,6 +186,17 @@ def _rb_bundle_install_impl(ctx):
         ),
     ]
 
+def _without_coverage_impl(_settings, _attr):
+    return {"//command_line_option:collect_code_coverage": False}
+
+# `bazel coverage` instruments C and C++ libraries in `data`, but the linker that a gem's
+# extconf.rb runs doesn't add the coverage runtime that such a library needs.
+_without_coverage = transition(
+    implementation = _without_coverage_impl,
+    inputs = [],
+    outputs = ["//command_line_option:collect_code_coverage"],
+)
+
 rb_bundle_install = rule(
     _rb_bundle_install_impl,
     attrs = {
@@ -255,6 +266,7 @@ rb_bundle_install = rule(
             default = "@platforms//os:windows",
         ),
     },
+    cfg = _without_coverage,
     # JRuby runs Ruby and Java tools in the same action, on the same platform.
     exec_groups = {
         "ruby": exec_group(toolchains = [
