@@ -64,7 +64,10 @@ rb_binary(
 cc_library(
     name = "headers",
     hdrs = glob(
-        ["dist/include/**/*.h"],
+        [
+            "dist/include/**/*.h",
+            "dist/include/**/*.hpp",
+        ],
         allow_empty = True,
     ),
     includes = {includes},

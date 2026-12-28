@@ -5,6 +5,7 @@ cc_library(
     name = "ext_c",
     srcs = glob([
         "ext/**/*.c",
+        "ext/**/*.cc",
         "ext/**/*.h",
     ]),
     target_compatible_with = select({
