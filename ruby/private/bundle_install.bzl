@@ -44,13 +44,15 @@ def _rb_bundle_install_impl(ctx):
 
     tools = []
     tools.extend(toolchain.files)
-    bundler_exe = toolchain.bundle.path
+    bundler = toolchain.bundle
+    bundler_exe_format = "%s"
 
     for gem in ctx.attr.gems:
         if gem[GemInfo].name == "bundler":
             # Use Bundler version defined in Gemfile.lock.
             full_name = "%s-%s" % (gem[GemInfo].name, gem[GemInfo].version)
-            bundler_exe = gem.files.to_list()[-1].path + "/gems/" + full_name + "/exe/bundle"
+            bundler = gem.files.to_list()[-1]
+            bundler_exe_format = "%s/gems/" + full_name + "/exe/bundle"
             tools.extend(gem.files.to_list())
 
     binstubs = ctx.actions.declare_directory(BINSTUBS_LOCATION)
@@ -103,13 +105,11 @@ def _rb_bundle_install_impl(ctx):
 
     # See https://bundler.io/v2.5/man/bundle-config.1.html for confiugration keys.
     env.update({
-        "BUNDLE_BIN": "".join([relative_dir, binstubs.path]),
         "BUNDLE_DEPLOYMENT": "1",
         "BUNDLE_DISABLE_SHARED_GEMS": "1",
         "BUNDLE_DISABLE_VERSION_CHECK": "1",
         "BUNDLE_GEMFILE": _normalize_path(ctx, ctx.file.gemfile.path),
         "BUNDLE_IGNORE_CONFIG": "1",
-        "BUNDLE_PATH": _normalize_path(ctx, "".join([relative_dir, bundle_path.path])),
         "BUNDLE_SHEBANG": _normalize_path(ctx, toolchain.ruby.short_path),
     })
 
@@ -121,36 +121,48 @@ def _rb_bundle_install_impl(ctx):
     if ctx.attr.binstubs:
         binstubs_cmd = "{} {} binstubs --all".format(
             _normalize_path(ctx, toolchain.ruby.path),
-            _normalize_path(ctx, bundler_exe),
+            '"%bundler_exe%"' if _is_windows(ctx) else '"$bundler_exe"',
         )
     elif _is_windows(ctx):
-        binstubs_cmd = 'if not exist "{p}" mkdir "{p}"'.format(p = _normalize_path(ctx, binstubs.path))
+        binstubs_cmd = 'if not exist "%binstubs_dir%" mkdir "%binstubs_dir%"'
     else:
-        binstubs_cmd = 'mkdir -p "{}"'.format(binstubs.path)
+        binstubs_cmd = 'mkdir -p "$binstubs_dir"'
 
+    substitutions = {
+        "{env}": _convert_env_to_script(ctx, env),
+        "{relative_dir}": relative_dir,
+        "{ruby_path}": _normalize_path(ctx, toolchain.ruby.path),
+        "{binstubs_cmd}": binstubs_cmd,
+        "{extra_args}": " ".join([
+            ctx.expand_location(arg, ctx.attr.data)
+            for arg in ctx.attr.extra_args
+        ]),
+    }
     ctx.actions.expand_template(
         template = template,
         output = script,
-        substitutions = {
-            "{env}": _convert_env_to_script(ctx, env),
-            "{bundler_exe}": _normalize_path(ctx, bundler_exe),
-            "{ruby_path}": _normalize_path(ctx, toolchain.ruby.path),
-            "{binstubs_cmd}": binstubs_cmd,
-            "{extra_args}": " ".join([
-                ctx.expand_location(arg, ctx.attr.data)
-                for arg in ctx.attr.extra_args
-            ]),
-        },
+        substitutions = substitutions,
     )
+
+    # Bazel can map only the paths in `args`. A script that names a generated file, such as a
+    # `$(location)` in `env` or a Ruby built from source, needs the real paths.
+    output_root = ctx.bin_dir.path.partition("/")[0]
+    path_mapping = not any([output_root in value for value in substitutions.values()])
+
+    args = ctx.actions.args()
+    args.add_all([bundle_path, binstubs], expand_directories = False)
+    args.add_all([bundler], expand_directories = False, format_each = bundler_exe_format)
 
     ctx.actions.run(
         exec_group = "ruby",
         executable = script,
+        arguments = [args],
         inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
         outputs = [binstubs, bundle_path],
         mnemonic = "BundleInstall",
         progress_message = "Running bundle install (%{label})",
         tools = tools,
+        execution_requirements = {"supports-path-mapping": "1"} if path_mapping else {},
         use_default_shell_env = True,
     )
 
