@@ -342,7 +342,7 @@ def _install_jruby(repository_ctx, version):
         print(_JRUBY_INTEGRITY_MISSING.format(sha256 = download.sha256, version = version))  # buildifier: disable=print
 
     # Always create the Windows `.cmd` wrappers — JRuby's archive is the same
-    # across platforms, and the BUILD.tpl select picks `bundle.cmd` / `jgem.cmd`
+    # across platforms, and the BUILD.tpl select picks `jgem.cmd`
     # when consumed at a Windows target config. They are copies rather than
     # symlinks, which would point to an absolute path and keep the repository
     # from being reproducible. They are harmless on Unix.

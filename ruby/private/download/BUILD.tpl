@@ -81,10 +81,8 @@ java_import(
 
 rb_toolchain(
     name = "toolchain",
-    bundle = select({
-        "@platforms//os:windows": "dist/bin/bundle.cmd",
-        "//conditions:default": "dist/bin/bundle",
-    }),
+    # `rb_bundle_install` runs it with `ruby`, so it is the Ruby script on Windows too.
+    bundle = "dist/bin/bundle",
     bundle_build_env = {bundle_build_env},
     env = {env},
     files = [":files"],
