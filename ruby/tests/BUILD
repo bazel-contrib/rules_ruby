@@ -15,4 +15,4 @@ toolchain_selection_test_suite()
 
 download_test_suite()
 
-bundle_install_coverage_test_suite()
+bundle_install_coverage_test_suite(name = "bundle_install_data_without_coverage_test")

@@ -24,12 +24,16 @@ data_without_coverage_test = analysistest.make(
     config_settings = {"//command_line_option:collect_code_coverage": True},
 )
 
-def bundle_install_coverage_test_suite():
-    """Declares the tests and the bundle that they analyze."""
-    for name in ["Gemfile", "Gemfile.lock"]:
+def bundle_install_coverage_test_suite(name):
+    """Declares the test and the bundle that it analyzes.
+
+    Args:
+        name: The name of the test.
+    """
+    for file in ["Gemfile", "Gemfile.lock"]:
         write_file(
-            name = "coverage_" + name,
-            out = "coverage/" + name,
+            name = "coverage_" + file,
+            out = "coverage/" + file,
             tags = ["manual"],
         )
     _coverage_probe(
@@ -45,6 +49,6 @@ def bundle_install_coverage_test_suite():
         tags = ["manual"],
     )
     data_without_coverage_test(
-        name = "bundle_install_data_without_coverage_test",
+        name = name,
         target_under_test = ":coverage_bundle",
     )
