@@ -3,6 +3,7 @@
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(
     "//ruby/private:download.bzl",
+    _disable_jruby_archive = "disable_jruby_archive",
     _is_reproducible = "is_reproducible",
     _portable_ruby_bundle_build_env = "portable_ruby_bundle_build_env",
 )
@@ -62,12 +63,34 @@ def _is_reproducible_test_impl(ctx):
 
     return unittest.end(env)
 
+def _disable_jruby_archive_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    launcher = """set -- {}$JRUBY_OPTS "$@"
+while [ $# -gt 0 ]; do
+    case $1 in
+        --nocache) use_jsa_file=false ;;
+"""
+    asserts.equals(env, launcher.format("--nocache "), _disable_jruby_archive(launcher.format("")))
+
+    # JRuby before 9.4.13.0 has no `--nocache`.
+    old_launcher = 'set -- $JRUBY_OPTS "$@"\n'
+    asserts.equals(env, old_launcher, _disable_jruby_archive(old_launcher))
+
+    # In newer versions `jruby` only starts `jruby.sh`.
+    wrapper = '. "$jruby_bin/jruby.sh"\n'
+    asserts.equals(env, wrapper, _disable_jruby_archive(wrapper))
+
+    return unittest.end(env)
+
 portable_ruby_bundle_build_env_test = unittest.make(_portable_ruby_bundle_build_env_test_impl)
 is_reproducible_test = unittest.make(_is_reproducible_test_impl)
+disable_jruby_archive_test = unittest.make(_disable_jruby_archive_test_impl)
 
 def download_test_suite():
     unittest.suite(
         "download_tests",
         portable_ruby_bundle_build_env_test,
         is_reproducible_test,
+        disable_jruby_archive_test,
     )
