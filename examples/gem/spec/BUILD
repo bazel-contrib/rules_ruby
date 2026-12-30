@@ -92,6 +92,17 @@ rb_test(
 )
 
 rb_test(
+    name = "jruby",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["jruby_spec.rb"],
+    args = ["spec/jruby_spec.rb"],
+    main = "@bundle//bin:rspec",
+    tags = ["no-sandbox"],  # JRuby skips the archive when its directory is read-only
+    deps = [":spec_helper"],
+)
+
+rb_test(
     name = "subtract",
     size = "small",
     timeout = "moderate",  # JRuby startup can be slow
