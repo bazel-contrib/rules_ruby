@@ -57,6 +57,18 @@ sh_test(
 )
 
 sh_test(
+    name = "install_script_check_test",
+    srcs = ["install_script_check.sh"],
+    args = ["$(rootpath @rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl)"],
+    data = ["@rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl"],
+    target_compatible_with = select({
+        # The install script for Windows is not covered.
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
+
+sh_test(
     name = "launcher_env_check_test",
     srcs = ["launcher_env_check.sh"],
     args = ["$(location //lib/gem:add-numbers)"],

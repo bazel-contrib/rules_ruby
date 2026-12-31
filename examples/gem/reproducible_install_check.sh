@@ -9,22 +9,14 @@ if [ -z "$bundle" ]; then
     exit 1
 fi
 
-# The build log of a native extension names the sandbox and a temporary directory.
-logs="$(find -L "$bundle" -name gem_make.out)"
-if [ -n "$logs" ]; then
-    echo "build logs were left in the installed bundle:" >&2
-    echo "$logs" >&2
+# The build logs, Makefiles and build flags of native extensions name the sandbox, a temporary
+# directory and the toolchain.
+leftovers="$(find -L "$bundle" \( -name gem_make.out -o -name mkmf.log -o \( -name Makefile -o -name config.log -o -name config.status \) -path '*/ext/*' -o -path '*/build_info/*.info' \))"
+if [ -n "$leftovers" ]; then
+    echo "build files were left in the installed bundle:" >&2
+    echo "$leftovers" >&2
     exit 1
 fi
-
-# Native extensions are compiled with the sandbox path mapped out of compiler output.
-# JRuby does not compile C extensions, so there is no Makefile to check there.
-while IFS= read -r makefile; do
-    if ! grep -q -e '-f[a-z]*-prefix-map=' "$makefile"; then
-        echo "$makefile does not map the sandbox path out of compiler output" >&2
-        exit 1
-    fi
-done < <(find -L "$bundle" -name Makefile -path '*/ext/*')
 
 # The built extensions must not name the sandbox or the execroot.
 while IFS= read -r ext; do

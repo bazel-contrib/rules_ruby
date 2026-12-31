@@ -14,11 +14,15 @@ install_status=$?
 {binstubs_cmd}
 binstubs_status=$?
 
-# The build logs name the sandbox and a random temporary directory.
-find "{bundle_path}" -name gem_make.out -delete
-
-# The script has no `set -e`: report the first failure, not the cleanup's status.
+# The script has no `set -e`: report the first failure. The build logs stay for it.
 if [ "$install_status" -ne 0 ]; then exit "$install_status"; fi
-exit "$binstubs_status"
+if [ "$binstubs_status" -ne 0 ]; then exit "$binstubs_status"; fi
+
+# These name the sandbox, a random temporary directory and the Ruby toolchain. Only a build reads them.
+find "{bundle_path}" \( -name gem_make.out -o -name mkmf.log \) -delete
+find "{bundle_path}" -name extconf.rb | while IFS= read -r extconf; do
+  find "${extconf%/*}" \( -name Makefile -o -name config.log -o -name config.status \) -delete
+done
+rm -f "{bundle_path}"/*/*/build_info/*.info
 
 # vim: ft=bash

@@ -11,16 +11,21 @@ load(
     _to_rlocation_path = "to_rlocation_path",
 )
 
-# Loaded into every Ruby the install starts: maps the sandbox and output paths out of compiler output.
+# Loaded into every Ruby the install starts: maps the sandbox, output and
+# toolchain paths out of compiler output.
 REPRODUCIBLE_PATHS_RB = """require "rbconfig"
-require "shellwords"
-require "tmpdir"
 root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
 unless root.empty?
   config = RbConfig::MAKEFILE_CONFIG
   config["RULES_RUBY_BUILD_ROOT"] = root
   config["RULES_RUBY_BUNDLE_PATH"] = ENV["RULES_RUBY_BUNDLE_PATH"]
   maps = ["$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd", "$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"]
+  prefix = RbConfig::CONFIG["prefix"].to_s
+  unless prefix.empty? || prefix.include?(" ")
+    ENV["RULES_RUBY_PREFIX"] = config["RULES_RUBY_PREFIX"] = prefix
+    # First, as the last match wins and the sandbox can be below the prefix of a system Ruby.
+    maps.unshift("$(RULES_RUBY_PREFIX)=/ruby")
+  end
   %w[CC CXX].each do |name|
     key = "RULES_RUBY_#{name}_FLAGS"
     unless ENV.key?(key)
@@ -40,16 +45,8 @@ unless root.empty?
     config[name] = "#{config[name]} #{ENV[key]}" unless ENV[key].empty?
   end
 
-  # Mach-O linkers record the absolute path of every object file (the debug map)
-  # in the extension. -ffile-prefix-map does not reach it; -oso_prefix does.
-  if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
-    cc = RbConfig::CONFIG["CC"].to_s
-    flag = "-Wl,-oso_prefix,#{root}/"
-    ok = Dir.mktmpdir do |dir|
-      !cc.empty? && system("echo 'int main(void){return 0;}' | #{cc} #{flag} -x c -o #{Shellwords.escape("#{dir}/probe")} -", out: File::NULL, err: File::NULL)
-    end
-    config["DLDFLAGS"] = "#{config["DLDFLAGS"]} #{flag}" if ok
-  end
+  # The debug map of a Mach-O extension names each object file and when it was written.
+  config["DLDFLAGS"] = "#{config["DLDFLAGS"]} -Wl,-S" if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
 end
 """
 
