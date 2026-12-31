@@ -22,6 +22,18 @@ rb_test(
 )
 
 rb_test(
+    name = "coverage",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["coverage_spec.rb"],
+    args = ["spec/coverage_spec.rb"],
+    data = ["@rules_ruby//ruby/private/coverage:rules_ruby_coverage.rb"],
+    env = {"COVERAGE_HELPER": "$(rlocationpath @rules_ruby//ruby/private/coverage:rules_ruby_coverage.rb)"},
+    main = "@bundle//bin:rspec",
+    deps = [":spec_helper"],
+)
+
+rb_test(
     name = "plain",
     size = "small",
     timeout = "moderate",  # JRuby startup can be slow

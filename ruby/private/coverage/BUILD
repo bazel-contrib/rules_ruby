@@ -1,1 +1,4 @@
-exports_files(["rules_ruby_coverage.rb"])
+exports_files([
+    "merge_reports.sh",
+    "rules_ruby_coverage.rb",
+])

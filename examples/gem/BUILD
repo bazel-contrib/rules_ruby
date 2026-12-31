@@ -74,6 +74,7 @@ rb_test(
     deps = [
         "//lib:gem",
         "//spec:add",
+        "//spec:coverage",
         "//spec:env",
         "//spec:runfiles",
         "//spec:subtract",
