@@ -49,23 +49,21 @@ sh_test(
     name = "reproducible_install_check_test",
     srcs = ["reproducible_install_check.sh"],
     data = ["@bundle"],
-    target_compatible_with = select({
-        # The install script for Windows is not covered.
-        "@platforms//os:windows": ["@platforms//:incompatible"],
-        "//conditions:default": [],
+)
+
+alias(
+    name = "install_script_template",
+    actual = select({
+        "@platforms//os:windows": "@rules_ruby//ruby/private/bundle_install:bundle_install.cmd.tpl",
+        "//conditions:default": "@rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl",
     }),
 )
 
 sh_test(
     name = "install_script_check_test",
     srcs = ["install_script_check.sh"],
-    args = ["$(rootpath @rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl)"],
-    data = ["@rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl"],
-    target_compatible_with = select({
-        # The install script for Windows is not covered.
-        "@platforms//os:windows": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    }),
+    args = ["$(rootpath :install_script_template)"],
+    data = [":install_script_template"],
 )
 
 sh_test(

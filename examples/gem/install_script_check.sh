@@ -6,18 +6,39 @@ set -euo pipefail
 template="$PWD/$1"
 cd "$(mktemp -d "$TEST_TMPDIR/install.XXXXXX")"
 
-cat >fake.sh <<'EOF'
+case "$template" in
+    *.cmd.tpl)
+        install="call fake.cmd"
+        binstubs='if not exist "bin" mkdir "bin"'
+        script=install.cmd
+        run=(cmd.exe //c "$script")
+        # Bazel makes the output directories before the action.
+        mkdir bin
+        cat >fake.cmd <<'EOF'
+@if not exist bundle\ruby\ext\lib mkdir bundle\ruby\ext\lib bundle\ruby\3.4.0\build_info
+@for %%F in (gem_make.out mkmf.log ext\extconf.rb ext\Makefile ext\lib\Makefile ext\lib\config.log ext\lib\config.status 3.4.0\build_info\gem.info) do @echo x>bundle\ruby\%%F
+@exit /b %FAKE_STATUS%
+EOF
+        ;;
+    *)
+        install="bash fake.sh"
+        binstubs="mkdir -p bin"
+        script=install.sh
+        run=(bash "$script")
+        cat >fake.sh <<'EOF'
 mkdir -p bundle/ruby/ext/lib bundle/ruby/3.4.0/build_info
 cd bundle/ruby
 touch gem_make.out mkmf.log ext/extconf.rb ext/Makefile ext/lib/Makefile ext/lib/config.log ext/lib/config.status 3.4.0/build_info/gem.info
 exit "$FAKE_STATUS"
 EOF
-sed -e 's/{ruby_path} {bundler_exe}/bash fake.sh/' -e 's/{binstubs_cmd}/mkdir -p bin/' \
-    -e 's/{bundle_path}/bundle/' -e 's/{env}//' -e 's/{extra_args}//' "$template" >install.sh
+        ;;
+esac
+sed -e "s/{ruby_path} {bundler_exe}/$install/" -e "s/{binstubs_cmd}/$binstubs/" \
+    -e 's/{bundle_path}/bundle/' -e 's/{env}//' -e 's/{extra_args}//' "$template" >"$script"
 
 check() {
     local status=0
-    FAKE_STATUS="$1" bash install.sh || status=$?
+    FAKE_STATUS="$1" "${run[@]}" || status=$?
     if [ "$status" -ne "$1" ]; then
         echo "the install exited with $1, but the script with $status" >&2
         exit 1

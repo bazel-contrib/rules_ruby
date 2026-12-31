@@ -18,6 +18,11 @@ if [ -n "$leftovers" ]; then
     exit 1
 fi
 
+# On Windows the paths are not mapped out of compiler output.
+case "$(uname -s)" in
+    MINGW* | MSYS*) exit 0 ;;
+esac
+
 # The built extensions must not name the sandbox or the execroot.
 while IFS= read -r ext; do
     if grep -a -q -E '/(sandbox|execroot)/' "$ext"; then
