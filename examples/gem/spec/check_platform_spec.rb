@@ -13,7 +13,8 @@ module CheckPlatformHelper
 
   def check(*target, options: [])
     marker = File.join(bundle, 'marker')
-    output, status = Open3.capture2e(RbConfig.ruby, *options, script, bundle, marker, *target)
+    # The check runs without Bundler, which would look for gems for the platform set in `options`.
+    output, status = Open3.capture2e({ 'RUBYOPT' => nil }, RbConfig.ruby, *options, script, bundle, marker, *target)
     [status.success?, output]
   end
 end
