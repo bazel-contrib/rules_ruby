@@ -17,11 +17,11 @@ source "$(grep -sm1 "^$f " "$0.exe.runfiles_manifest" | cut -f2- -d' ')" 2>/dev/
 # Normalized to CRLF; cmd.exe can't reliably find batch labels in LF-only .cmd files.
 BATCH_RLOCATION_FUNCTION = r"""
 rem Usage of rlocation function:
-rem        call :rlocation <runfile_path> <abs_path>
+rem        call :rlocation <runfile_path> <abs_path> [<fallback>]
 rem        The rlocation function maps the given <runfile_path> to its absolute
 rem        path and stores the result in a variable named <abs_path>.
-rem        This function fails if the <runfile_path> doesn't exist in mainifest
-rem        file.
+rem        If the <runfile_path> doesn't exist in the runfiles, this function
+rem        stores <fallback>, or fails if there is none.
 :: Start of rlocation
 goto :rlocation_end
 :rlocation
@@ -43,14 +43,14 @@ if not exist "%RUNFILES_MANIFEST_FILE%" (
   set RUNFILES_MANIFEST_FILE=%~f0.runfiles_manifest
 )
 set MF=%RUNFILES_MANIFEST_FILE:/=\%
-if not exist "%MF%" (
-  echo>&2 ERROR: Manifest file %MF% does not exist.
-  exit 1
-)
 set runfile_path=%~1
 set abs_path=
-for /F "tokens=2* usebackq" %%i in (`%SYSTEMROOT%\system32\findstr.exe /l /c:"!runfile_path! " "%MF%"`) do (
-  set abs_path=%%i
+if not exist "%MF%" (
+  set RUNFILES_MANIFEST_FILE=
+  goto :rlocation_tree
+)
+for /F "tokens=1* usebackq" %%i in (`%SYSTEMROOT%\system32\findstr.exe /l /c:"!runfile_path! " "%MF%"`) do (
+  set abs_path=%%j
 )
 :: The manifest has no entries for files inside directories (e.g. Bundler
 :: binstubs under `bin/private`), so look up the nearest parent directory entry
@@ -60,11 +60,28 @@ if "!abs_path!" equ "" (
   set "rlocation_rest="
   call :rlocation_parent
 )
+if not exist "!abs_path!" goto :rlocation_tree
+set %~2=!abs_path!
+exit /b 0
+:: Without a manifest, or with one from another machine, look in the runfiles
+:: tree. Use the target of a symlink, because Windows can't start ruby.exe
+:: through one.
+:rlocation_tree
+if "%~3" neq "" set "abs_path=%~3"
+set "rlocation_root=!RUNFILES_DIR!"
+if not defined RUNFILES_DIR set "rlocation_root=%~f0.runfiles"
+for %%i in ("!rlocation_root!\%~1") do if exist "%%~fi" (
+  set "RUNFILES_DIR=!rlocation_root!"
+  set RUNFILES_MANIFEST_FILE=
+  set "abs_path=%%~fi"
+  if not exist "%%~fi\" for /F "tokens=2 delims=[]" %%j in ('dir /a:l "%%~fi" 2^>nul') do set "abs_path=%%j"
+)
 if "!abs_path!" equ "" (
-  echo>&2 ERROR: !runfile_path! not found in runfiles manifest
+  echo>&2 ERROR: !runfile_path! not found in the runfiles
   exit 1
 )
-set %~2=!abs_path!
+set "abs_path=!abs_path:\\?\=!"
+set "%~2=!abs_path:\=/!"
 exit /b 0
 :rlocation_parent
 if "!rlocation_dir!" equ "" exit /b 0
@@ -74,8 +91,8 @@ if "!rlocation_char!" neq "/" (
   set "rlocation_rest=!rlocation_char!!rlocation_rest!"
   goto :rlocation_parent
 )
-for /F "tokens=2* usebackq" %%i in (`%SYSTEMROOT%\system32\findstr.exe /b /l /c:"!rlocation_dir! " "%MF%"`) do (
-  set abs_path=%%i
+for /F "tokens=1* usebackq" %%i in (`%SYSTEMROOT%\system32\findstr.exe /b /l /c:"!rlocation_dir! " "%MF%"`) do (
+  set abs_path=%%j
 )
 if "!abs_path!" neq "" (
   set "abs_path=!abs_path!/!rlocation_rest!"

@@ -99,11 +99,11 @@ jobs:
           path: examples/gem/bazel-testlogs/spec/add/coverage.dat
       # rb_binary launchers must resolve the main script from any working
       # directory, not only under `bazel run` defaults.
-      - run: |
+      - shell: bash
+        run: |
           launcher="$PWD/$(bazel cquery --output=starlark --starlark:expr='target.files_to_run.executable.path' lib/gem:add-numbers)"
           cd /
           "$launcher" 1 2
-        if: matrix.os != 'windows-latest'
       # Binaries from other repositories, such as Bundler binstubs inside the
       # generated bin/private directory, are always located through runfiles.
       - name: Run binstub launcher from another directory

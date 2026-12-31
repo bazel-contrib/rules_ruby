@@ -96,10 +96,6 @@ def generate_rb_binary_script(ctx, binary, bundler = False, args = [], env = {},
         if binary.short_path.startswith("../"):
             binary_path = _to_rlocation_path(ctx, binary)
             locate_binary_in_runfiles = "true"
-        elif _is_windows(ctx):
-            # The batch rlocation function exits on a miss, so the Windows
-            # launcher has no fallback and uses the relative path.
-            binary_path = _normalize_path(ctx, binary_path)
         else:
             binary_path = _to_rlocation_path(ctx, binary)
             binary_fallback_path = _normalize_path(ctx, binary.short_path)

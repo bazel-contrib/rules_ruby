@@ -45,10 +45,19 @@ if "{bundler_command}" neq "" (
 )
 
 if "{locate_binary_in_runfiles}" neq "" (
-  call :rlocation "{binary}" binary
+  call :rlocation "{binary}" binary "{binary_fallback}"
 ) else (
   set "binary={binary}"
 )
+
+:: SimpleCov only reports files below the working directory, so prefer the
+:: runfiles tree to the source path in the manifest.
+if "{locate_binary_in_runfiles}" equ "fallback" (
+  set "runfiles_tree=%~f0.runfiles"
+  if defined RUNFILES_DIR set "runfiles_tree=!RUNFILES_DIR!"
+  for %%a in ("!runfiles_tree!\{binary}") do if exist "%%~fa" set "binary=%%~fa"
+)
+if defined binary set binary="!binary!"
 
 if "%COVERAGE%" == "1" (
   call :rlocation {coverage_helper} _coverage_helper_path
