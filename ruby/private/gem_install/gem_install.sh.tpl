@@ -9,7 +9,7 @@
   --ignore-dependencies \
   --local \
   --no-document \
-  --no-env-shebang \
+  --env-shebang \
   --install-dir {install_dir} \
   --bindir {install_dir}/bin
 
