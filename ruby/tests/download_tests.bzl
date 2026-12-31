@@ -3,9 +3,31 @@
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(
     "//ruby/private:download.bzl",
+    _archive_program_names = "archive_program_names",
     _is_reproducible = "is_reproducible",
     _portable_ruby_bundle_build_env = "portable_ruby_bundle_build_env",
 )
+
+def _archive_program_names_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    asserts.equals(
+        env,
+        struct(unix = "ruby", windows = "ruby"),
+        _archive_program_names("ruby", ".exe", "ruby", is_windows_target = False),
+    )
+    asserts.equals(
+        env,
+        struct(unix = "ruby.exe", windows = "ruby.exe"),
+        _archive_program_names("ruby", ".exe", "ruby", is_windows_target = True),
+    )
+    asserts.equals(
+        env,
+        struct(unix = "jgem", windows = "jgem.cmd"),
+        _archive_program_names("jgem", ".cmd", "jruby", is_windows_target = False),
+    )
+
+    return unittest.end(env)
 
 def _portable_ruby_bundle_build_env_test_impl(ctx):
     env = unittest.begin(ctx)
@@ -63,11 +85,13 @@ def _is_reproducible_test_impl(ctx):
     return unittest.end(env)
 
 portable_ruby_bundle_build_env_test = unittest.make(_portable_ruby_bundle_build_env_test_impl)
+archive_program_names_test = unittest.make(_archive_program_names_test_impl)
 is_reproducible_test = unittest.make(_is_reproducible_test_impl)
 
 def download_test_suite():
     unittest.suite(
         "download_tests",
+        archive_program_names_test,
         portable_ruby_bundle_build_env_test,
         is_reproducible_test,
     )

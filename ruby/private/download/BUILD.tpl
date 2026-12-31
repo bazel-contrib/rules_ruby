@@ -8,8 +8,8 @@ package(default_visibility = ["//visibility:public"])
 filegroup(
     name = "ruby_file",
     srcs = select({
-        "@platforms//os:windows": ["dist/bin/{ruby_binary_name}.exe"],
-        "//conditions:default": ["dist/bin/{ruby_binary_name}"],
+        "@platforms//os:windows": ["dist/bin/{ruby_windows}"],
+        "//conditions:default": ["dist/bin/{ruby_unix}"],
     }),
 )
 
@@ -81,16 +81,14 @@ java_import(
 
 rb_toolchain(
     name = "toolchain",
-    bundle = select({
-        "@platforms//os:windows": "dist/bin/bundle.cmd",
-        "//conditions:default": "dist/bin/bundle",
-    }),
+    # `rb_bundle_install` runs it with `ruby`, so it is the Ruby script on Windows too.
+    bundle = "dist/bin/bundle",
     bundle_build_env = {bundle_build_env},
     env = {env},
     files = [":files"],
     gem = select({
-        "@platforms//os:windows": "dist/bin/{gem_binary_name}.cmd",
-        "//conditions:default": "dist/bin/{gem_binary_name}",
+        "@platforms//os:windows": "dist/bin/{gem_windows}",
+        "//conditions:default": "dist/bin/{gem_unix}",
     }),
     ruby = ":ruby_file",
     version = "{version}",
