@@ -37,6 +37,35 @@ def _jars_home(ctx, jars, jars_path):
 
     return struct(env = {}, strip = "")
 
+def _check_platform(ctx, toolchain, bundle_path):
+    # JRuby gems have no native extensions. With --target-rbconfig the gems are for the
+    # platform of that file.
+    if toolchain.version.startswith("jruby") or any(["--target-rbconfig" in arg for arg in ctx.attr.extra_args]):
+        return []
+
+    marker = ctx.actions.declare_file("bundle_install_{}.platform_checked".format(ctx.label.name))
+    args = ctx.actions.args()
+    args.add(ctx.file._check_platform)
+    args.add_all([bundle_path], expand_directories = False)
+    args.add(marker)
+    args.add_all([
+        pattern
+        for constraint, pattern in ctx.attr._target_constraints.items()
+        if ctx.target_platform_has_constraint(constraint[platform_common.ConstraintValueInfo])
+    ])
+    ctx.actions.run(
+        exec_group = "ruby",
+        executable = toolchain.ruby,
+        arguments = [args],
+        inputs = [ctx.file._check_platform, bundle_path],
+        outputs = [marker],
+        env = toolchain.env,
+        mnemonic = "BundlePlatformCheck",
+        progress_message = "Checking the platform of the gems in %{label}",
+        tools = toolchain.files,
+    )
+    return [marker]
+
 def _rb_bundle_install_impl(ctx):
     toolchain = ctx.exec_groups["ruby"].toolchains["@rules_ruby//ruby:toolchain_type"]
     if ctx.attr.ruby != None:
@@ -170,7 +199,10 @@ def _rb_bundle_install_impl(ctx):
         # binstubs), so consumers can package it cleanly — e.g.
         # `filegroup(output_group = "gems")` + pkg_files strip_prefix to lay the
         # gems into a container's BUNDLE_PATH without the surrounding files.
-        OutputGroupInfo(gems = depset([bundle_path])),
+        OutputGroupInfo(
+            gems = depset([bundle_path]),
+            _validation = depset(_check_platform(ctx, toolchain, bundle_path)),
+        ),
         RubyFilesInfo(
             binary = None,
             transitive_srcs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs),
@@ -250,6 +282,19 @@ rb_bundle_install = rule(
         "_bundle_install_cmd_tpl": attr.label(
             allow_single_file = True,
             default = "@rules_ruby//ruby/private/bundle_install:bundle_install.cmd.tpl",
+        ),
+        "_check_platform": attr.label(
+            allow_single_file = True,
+            default = "@rules_ruby//ruby/private/bundle_install:check_platform.rb",
+        ),
+        "_target_constraints": attr.label_keyed_string_dict(
+            default = {
+                "@platforms//cpu:aarch64": "aarch64|arm64",
+                "@platforms//cpu:x86_64": "x86_64|x64",
+                "@platforms//os:linux": "linux",
+                "@platforms//os:macos": "darwin",
+                "@platforms//os:windows": "mingw|mswin",
+            },
         ),
         "_windows_constraint": attr.label(
             default = "@platforms//os:windows",

@@ -22,6 +22,18 @@ rb_test(
 )
 
 rb_test(
+    name = "check_platform",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["check_platform_spec.rb"],
+    args = ["spec/check_platform_spec.rb"],
+    data = ["@rules_ruby//ruby/private/bundle_install:check_platform.rb"],
+    env = {"CHECK_PLATFORM": "$(rlocationpath @rules_ruby//ruby/private/bundle_install:check_platform.rb)"},
+    main = "@bundle//bin:rspec",
+    deps = [":spec_helper"],
+)
+
+rb_test(
     name = "plain",
     size = "small",
     timeout = "moderate",  # JRuby startup can be slow
