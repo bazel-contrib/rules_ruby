@@ -221,14 +221,19 @@ def _rb_download_impl(repository_ctx):
                     if archdir.is_dir and archdir.basename != "ruby":
                         includes.append("dist/include/%s/%s" % (hdrdir.basename, archdir.basename))
 
+    ruby = archive_program_names(ruby_binary_name, ".exe", engine, is_windows_target)
+    gem = archive_program_names(gem_binary_name, ".cmd", engine, is_windows_target)
+
     repository_ctx.template(
         "BUILD",
         repository_ctx.attr._build_tpl,
         executable = False,
         substitutions = {
             "{version}": version,
-            "{ruby_binary_name}": ruby_binary_name,
-            "{gem_binary_name}": gem_binary_name,
+            "{ruby_unix}": ruby.unix,
+            "{ruby_windows}": ruby.windows,
+            "{gem_unix}": gem.unix,
+            "{gem_windows}": gem.windows,
             "{env}": repr(env),
             "{bundle_build_env}": repr(bundle_build_env),
             "{includes}": repr(includes),
@@ -255,6 +260,27 @@ def _rb_download_impl(repository_ctx):
     ):
         return repository_ctx.repo_metadata(reproducible = True)
     return None
+
+def archive_program_names(name, windows_extension, engine, is_windows_target):
+    """Returns the names of a program in `dist/bin` by the platform that selects it.
+
+    The build selects by its own platforms, which can differ from the platform of
+    this Ruby. Only JRuby's archive has the programs of every platform.
+
+    Args:
+        name: name of the program without extension
+        windows_extension: extension of the program on Windows
+        engine: Ruby engine
+        is_windows_target: whether the repository targets Windows
+
+    Returns:
+        struct with the `unix` and `windows` names
+    """
+    windows = name + windows_extension
+    if engine == "jruby":
+        return struct(unix = name, windows = windows)
+    own = windows if is_windows_target else name
+    return struct(unix = own, windows = own)
 
 def portable_ruby_bundle_build_env(has_libyaml, has_openssl):
     """Returns Bundler build options for libraries shipped with portable Ruby.
