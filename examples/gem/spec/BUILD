@@ -52,6 +52,21 @@ rb_test(
     }),
 )
 
+rb_test(
+    name = "runpath",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["runpath_test.rb"],
+    args = ["$(rootpath :reproducible_paths)"],
+    data = [":reproducible_paths"],
+    main = "runpath_test.rb",
+    target_compatible_with = select({
+        # The install script for Windows does not load the file.
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
+
 rb_library(
     name = "env_spec",
     srcs = ["env_spec.rb"],

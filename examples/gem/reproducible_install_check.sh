@@ -20,9 +20,10 @@ fi
 
 # The built extensions must not name the sandbox or the execroot.
 while IFS= read -r ext; do
-    if grep -a -q -E '/(sandbox|execroot)/' "$ext"; then
-        echo "$ext names the sandbox or execroot path:" >&2
-        grep -a -o -E '[^[:cntrl:]]*/(sandbox|execroot)/[^[:cntrl:]]*' "$ext" | sort -u | head -n 5 >&2
+    # A RUNPATH to the toolchain ends in /dist/lib.
+    if grep -a -q -E '/(sandbox|execroot)/|/dist/lib' "$ext"; then
+        echo "$ext names a path of the build:" >&2
+        grep -a -o -E '[^[:cntrl:]]*(/(sandbox|execroot)/|/dist/lib)[^[:cntrl:]]*' "$ext" | sort -u | head -n 5 >&2
         exit 1
     fi
 done < <(find -L "$bundle" -type f \( -name '*.so' -o -name '*.bundle' \))

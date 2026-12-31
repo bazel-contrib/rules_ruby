@@ -47,6 +47,23 @@ unless root.empty?
 
   # The debug map of a Mach-O extension names each object file and when it was written.
   config["DLDFLAGS"] = "#{config["DLDFLAGS"]} -Wl,-S" if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
+
+  # Ruby has loaded libruby before any extension, so a RUNPATH to a directory with only libruby is
+  # not needed. Programs that extconf.rb runs can need it, so only the Makefile changes.
+  module MakeMakefile; end
+  MakeMakefile.prepend(Module.new do
+    def create_makefile(*)
+      created = super
+      makefile = File.binread("Makefile").gsub(/ ?-Wl,-rpath,(\\S+)/) do |entry|
+        dir = RbConfig.expand($1.dup)
+        files = Dir.exist?(dir) ? Dir.children(dir) : []
+        libruby, others = files.partition { |file| file.start_with?("libruby") }
+        libruby.any? && others.grep(/\\.(so|dylib)(\\.|\\z)/).empty? ? "" : entry
+      end
+      File.binwrite("Makefile", makefile)
+      created
+    end
+  end)
 end
 """
 
