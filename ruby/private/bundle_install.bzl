@@ -65,6 +65,9 @@ def _rb_bundle_install_impl(ctx):
 
     env = {}
     env.update(toolchain.env)
+    macos_minimum_os = getattr(ctx.fragments.apple, "macos_minimum_os_flag", None)  # not in Bazel 7
+    if macos_minimum_os:
+        env["MACOSX_DEPLOYMENT_TARGET"] = str(macos_minimum_os)
     if not _is_windows(ctx):
         env.update(_resolve_bundle_build_env(toolchain.ruby.path, getattr(toolchain, "bundle_build_env", {})))
     env.update(attr_env)
@@ -262,6 +265,7 @@ rb_bundle_install = rule(
             "@bazel_tools//tools/jdk:runtime_toolchain_type",
         ]),
     },
+    fragments = ["apple"],
     doc = """
 Installs Bundler dependencies from cached gems.
 
