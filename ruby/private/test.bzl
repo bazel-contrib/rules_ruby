@@ -13,6 +13,12 @@ rb_test = rule(
         srcs = LIBRARY_ATTRS["srcs"],
         data = LIBRARY_ATTRS["data"],
         deps = LIBRARY_ATTRS["deps"],
+        _lcov_merger = attr.label(
+            allow_single_file = True,
+            cfg = "exec",
+            default = "@rules_ruby//ruby/private/coverage:merge_reports.sh",
+            executable = True,
+        ),
     ),
     toolchains = [
         "@rules_ruby//ruby:toolchain_type",

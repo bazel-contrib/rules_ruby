@@ -37,6 +37,9 @@ test --test_verbose_timeout_warnings=false
 build --action_env=HOME
 test --test_env=HOME
 
+# Merge coverage reports in an action of their own, as Bazel 10 does by default.
+coverage --experimental_fetch_all_coverage_outputs --experimental_split_coverage_postprocessing
+
 # Allows to run tests with rdbg bundled with Ruby 3.1:
 # 1. Add breakpoint with `debugger`.
 # 2. Run tests: `bazel test --config debug spec:add`.
