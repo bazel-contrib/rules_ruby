@@ -374,6 +374,9 @@ def _install_via_rubyinstaller(repository_ctx, version):
     ])
     repository_ctx.delete("ruby-installer.exe")
 
+    # The next RubyInstaller of the same x.y version would run it, also from another output base.
+    repository_ctx.delete("dist/unins000.exe")
+
     _execute_command(repository_ctx, ["./dist/bin/ridk.cmd", "install", "1", "3"])
 
     if len(repository_ctx.attr.msys2_packages) > 0:
