@@ -13,7 +13,8 @@ filegroup(
     }),
 )
 
-# The complete Ruby install tree (bin/, lib/, include/, ...). This is the single
+# The Ruby install tree (bin/, lib/, include/, ...) without the ri docs and the
+# files that differ on every fetch. This is the single
 # definition of that tree: rb_toolchain's `files` attribute below consumes it
 # rather than re-globbing, so the toolchain and anything depending on this
 # target can never drift apart.
@@ -39,6 +40,8 @@ filegroup(
             "dist/msys64/etc/pacman.d/gnupg/**",
             "dist/msys64/var/**",
             "dist/msys64/**/etc/pki/ca-trust/extracted/java/**",
+            # Over 10,000 files with docs that only `ri` and `irb` show.
+            "dist/share/ri/**",
         ],
     ),
 )
@@ -99,6 +102,10 @@ rb_toolchain(
 [
     rb_binary(
         name = file.removeprefix("dist/bin/"),
+        data = glob(
+            ["dist/share/ri/**"],
+            allow_empty = True,
+        ) if file in ["dist/bin/ri", "dist/bin/irb", "dist/bin/jirb"] else [],
         main = file,
     )
     for file in glob(

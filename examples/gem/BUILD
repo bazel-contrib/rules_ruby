@@ -46,6 +46,12 @@ sh_test(
 )
 
 sh_test(
+    name = "ruby_files_check_test",
+    srcs = ["ruby_files_check.sh"],
+    data = ["@ruby//:files"],
+)
+
+sh_test(
     name = "launcher_env_check_test",
     srcs = ["launcher_env_check.sh"],
     args = ["$(location //lib/gem:add-numbers)"],
