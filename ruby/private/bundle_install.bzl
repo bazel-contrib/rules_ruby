@@ -11,6 +11,63 @@ load(
     _to_rlocation_path = "to_rlocation_path",
 )
 
+# Loaded into every Ruby the install starts: maps the sandbox, output and
+# toolchain paths out of compiler output.
+REPRODUCIBLE_PATHS_RB = """require "rbconfig"
+root = ENV["RULES_RUBY_BUILD_ROOT"].to_s
+unless root.empty?
+  config = RbConfig::MAKEFILE_CONFIG
+  config["RULES_RUBY_BUILD_ROOT"] = root
+  config["RULES_RUBY_BUNDLE_PATH"] = ENV["RULES_RUBY_BUNDLE_PATH"]
+  maps = ["$(RULES_RUBY_BUILD_ROOT)=/proc/self/cwd", "$(RULES_RUBY_BUNDLE_PATH)=/vendor/bundle"]
+  prefix = RbConfig::CONFIG["prefix"].to_s
+  unless prefix.empty? || prefix.include?(" ")
+    ENV["RULES_RUBY_PREFIX"] = config["RULES_RUBY_PREFIX"] = prefix
+    # First, as the last match wins and the sandbox can be below the prefix of a system Ruby.
+    maps.unshift("$(RULES_RUBY_PREFIX)=/ruby")
+  end
+  %w[CC CXX].each do |name|
+    key = "RULES_RUBY_#{name}_FLAGS"
+    unless ENV.key?(key)
+      cc = RbConfig::CONFIG[name].to_s
+      accepts = lambda do |flag|
+        !cc.empty? && system("#{cc} #{flag} -x c -c -o #{File::NULL} #{File::NULL}", out: File::NULL, err: File::NULL)
+      end
+      flags = []
+      flags << "-gno-record-gcc-switches" if accepts.call("-gno-record-gcc-switches")
+      if accepts.call("-ffile-prefix-map=/a=/b")
+        flags += maps.map { |m| "-ffile-prefix-map=#{m}" }
+      elsif accepts.call("-fdebug-prefix-map=/a=/b")
+        flags += maps.map { |m| "-fdebug-prefix-map=#{m}" }
+      end
+      ENV[key] = flags.join(" ")
+    end
+    config[name] = "#{config[name]} #{ENV[key]}" unless ENV[key].empty?
+  end
+
+  # The debug map of a Mach-O extension names each object file and when it was written.
+  config["DLDFLAGS"] = "#{config["DLDFLAGS"]} -Wl,-S" if RbConfig::CONFIG["host_os"].to_s.include?("darwin")
+
+  # Ruby has loaded libruby before any extension, so a RUNPATH to a directory with only libruby is
+  # not needed. Programs that extconf.rb runs can need it, so only the Makefile changes.
+  module MakeMakefile; end
+  MakeMakefile.prepend(Module.new do
+    def create_makefile(*)
+      created = super
+      makefile = File.binread("Makefile").gsub(/ ?-Wl,-rpath,(\\S+)/) do |entry|
+        # mkmf has its own RbConfig with --target-rbconfig.
+        dir = MakeMakefile.const_get(:RbConfig).expand($1.dup)
+        files = Dir.exist?(dir) ? Dir.children(dir) : []
+        libruby, others = files.partition { |file| file.start_with?("libruby") }
+        libruby.any? && others.grep(/\\.(so|dylib)(\\.|\\z)/).empty? ? "" : entry
+      end
+      File.binwrite("Makefile", makefile)
+      created
+    end
+  end)
+end
+"""
+
 def _jars_home(ctx, jars, jars_path):
     # Runtime environment includes JARS_HOME for JRuby to find pre-downloaded JARs,
     # but it needs to be an rlocation path that can be resolved at runtime.
@@ -128,10 +185,15 @@ def _rb_bundle_install_impl(ctx):
     else:
         binstubs_cmd = 'mkdir -p "{}"'.format(binstubs.path)
 
+    reproducible_paths = ctx.actions.declare_file("bundle_install_{}_reproducible_paths.rb".format(ctx.label.name))
+    ctx.actions.write(reproducible_paths, REPRODUCIBLE_PATHS_RB)
+
     ctx.actions.expand_template(
         template = template,
         output = script,
         substitutions = {
+            "{bundle_path}": bundle_path.path,
+            "{reproducible_paths}": reproducible_paths.path,
             "{env}": _convert_env_to_script(ctx, env),
             "{bundler_exe}": _normalize_path(ctx, bundler_exe),
             "{ruby_path}": _normalize_path(ctx, toolchain.ruby.path),
@@ -146,7 +208,7 @@ def _rb_bundle_install_impl(ctx):
     ctx.actions.run(
         exec_group = "ruby",
         executable = script,
-        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
+        inputs = depset([ctx.file.gemfile, ctx.file.gemfile_lock, reproducible_paths] + ctx.files.srcs + ctx.files.data + ctx.files.gems + jar_files),
         outputs = [binstubs, bundle_path],
         mnemonic = "BundleInstall",
         progress_message = "Running bundle install (%{label})",

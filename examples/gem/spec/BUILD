@@ -1,4 +1,6 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_ruby//ruby:defs.bzl", "rb_library", "rb_test")
+load("@rules_ruby//ruby/private:bundle_install.bzl", "REPRODUCIBLE_PATHS_RB")  # buildifier: disable=bzl-visibility
 
 package(default_visibility = ["//:__pkg__"])
 
@@ -27,6 +29,42 @@ rb_test(
     timeout = "moderate",  # JRuby startup can be slow
     srcs = ["plain_test.rb"],
     main = "plain_test.rb",
+)
+
+write_file(
+    name = "reproducible_paths",
+    out = "reproducible_paths.rb",
+    content = [REPRODUCIBLE_PATHS_RB],
+)
+
+rb_test(
+    name = "native_extension",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["native_extension_test.rb"],
+    args = ["$(rootpath :reproducible_paths)"],
+    data = [":reproducible_paths"],
+    main = "native_extension_test.rb",
+    target_compatible_with = select({
+        # The install script for Windows does not load the file.
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+)
+
+rb_test(
+    name = "runpath",
+    size = "small",
+    timeout = "moderate",  # JRuby startup can be slow
+    srcs = ["runpath_test.rb"],
+    args = ["$(rootpath :reproducible_paths)"],
+    data = [":reproducible_paths"],
+    main = "runpath_test.rb",
+    target_compatible_with = select({
+        # The install script for Windows does not load the file.
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
 )
 
 rb_library(
