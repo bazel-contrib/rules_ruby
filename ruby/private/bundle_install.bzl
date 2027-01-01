@@ -55,7 +55,8 @@ unless root.empty?
     def create_makefile(*)
       created = super
       makefile = File.binread("Makefile").gsub(/ ?-Wl,-rpath,(\\S+)/) do |entry|
-        dir = RbConfig.expand($1.dup)
+        # mkmf has its own RbConfig with --target-rbconfig.
+        dir = MakeMakefile.const_get(:RbConfig).expand($1.dup)
         files = Dir.exist?(dir) ? Dir.children(dir) : []
         libruby, others = files.partition { |file| file.start_with?("libruby") }
         libruby.any? && others.grep(/\\.(so|dylib)(\\.|\\z)/).empty? ? "" : entry
