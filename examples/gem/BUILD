@@ -46,6 +46,27 @@ sh_test(
 )
 
 sh_test(
+    name = "reproducible_install_check_test",
+    srcs = ["reproducible_install_check.sh"],
+    data = ["@bundle"],
+)
+
+alias(
+    name = "install_script_template",
+    actual = select({
+        "@platforms//os:windows": "@rules_ruby//ruby/private/bundle_install:bundle_install.cmd.tpl",
+        "//conditions:default": "@rules_ruby//ruby/private/bundle_install:bundle_install.sh.tpl",
+    }),
+)
+
+sh_test(
+    name = "install_script_check_test",
+    srcs = ["install_script_check.sh"],
+    args = ["$(rootpath :install_script_template)"],
+    data = [":install_script_template"],
+)
+
+sh_test(
     name = "launcher_env_check_test",
     srcs = ["launcher_env_check.sh"],
     args = ["$(location //lib/gem:add-numbers)"],

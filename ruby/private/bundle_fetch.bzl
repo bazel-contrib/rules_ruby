@@ -137,7 +137,10 @@ def _rb_bundle_fetch_impl(repository_ctx):
     gemfile_path = repository_ctx.path(repository_ctx.attr.gemfile)
     gemfile_rel_path = _copy_file(gemfile_path)
     gemfile_lock_path = repository_ctx.path(repository_ctx.attr.gemfile_lock)
-    gemfile_lock_rel_path = _copy_file(gemfile_lock_path)
+    gemfile_lock_rel_path = _relativize(gemfile_lock_path)
+
+    # Git for Windows can check it out with CRLF, and a frozen install with Bundler 4.0.19+ on JRuby fails on that.
+    repository_ctx.file(gemfile_lock_rel_path, repository_ctx.read(gemfile_lock_path).replace("\r\n", "\n"))
 
     # Define vendor/cache relative to the location of Gemfile.
     # This is expected by Bundler to operate correctly.
